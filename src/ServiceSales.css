@@ -1,0 +1,282 @@
+
+.service-sales-page {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  
+  .service-sales-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  
+  .service-sales-heading h2 {
+    font-family: Georgia, serif;
+    color: #352635;
+    font-size: 25px;
+    margin: 8px 0;
+  }
+  
+  .service-sales-heading p,
+  .service-card-heading p {
+    color: #928791;
+    font-size: 12px;
+    margin: 0;
+  }
+  
+  .service-sales-icon,
+  .service-card-heading > svg {
+    color: #a17d45;
+    background: #f7f1e8;
+    padding: 12px;
+    border-radius: 10px;
+    width: 46px;
+    height: 46px;
+  }
+  
+  .service-sales-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 25px;
+    background: #493347;
+    color: white;
+    border-radius: 13px;
+  }
+  
+  .service-sales-total span {
+    font-size: 10px;
+    letter-spacing: 1px;
+    opacity: .8;
+  }
+  
+  .service-sales-total h2 {
+    font-size: 27px;
+    margin: 9px 0;
+  }
+  
+  .service-sales-total p {
+    font-size: 11px;
+    opacity: .75;
+    margin: 0;
+  }
+  
+  .service-sales-total > svg {
+    color: #d6b77b;
+  }
+  
+  .service-sales-card {
+    background: white;
+    border: 1px solid #eee9e6;
+    border-radius: 13px;
+    padding: 24px;
+  }
+  
+  .service-card-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 23px;
+  }
+  
+  .service-card-heading h3 {
+    color: #493847;
+    font-size: 16px;
+    margin: 0 0 7px;
+  }
+  
+  .service-card-heading > svg {
+    padding: 12px;
+  }
+  
+  .service-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 19px;
+  }
+  
+  .service-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  
+  .service-field.full-width {
+    grid-column: 1 / -1;
+  }
+  
+  .service-field label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #493847;
+  }
+  
+  .service-field input,
+  .service-field select,
+  .service-field textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid #eae4e0;
+    border-radius: 8px;
+    outline: none;
+    background: white;
+    color: #493847;
+    font-family: inherit;
+    font-size: 12px;
+  }
+  
+  .service-field input:focus,
+  .service-field select:focus,
+  .service-field textarea:focus {
+    border-color: #b99b68;
+  }
+  
+  .service-field input:disabled {
+    background: #f8f6f4;
+    color: #8c818b;
+  }
+  
+  .service-field textarea {
+    resize: vertical;
+  }
+  
+  .service-calculation {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 23px;
+    padding: 18px;
+    border-radius: 9px;
+    background: #f8f3eb;
+    color: #493847;
+  }
+  
+  .service-calculation span {
+    font-size: 12px;
+  }
+  
+  .service-calculation strong {
+    font-size: 19px;
+  }
+  
+  .service-save-button {
+    width: 100%;
+    padding: 14px;
+    margin-top: 20px;
+    border: none;
+    border-radius: 8px;
+    background: #493347;
+    color: white;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  
+  .service-save-button:hover {
+    background: #60465d;
+  }
+  
+  .service-save-button:disabled {
+    opacity: .6;
+    cursor: wait;
+  }
+  
+  .service-message {
+    padding: 12px;
+    margin-top: 15px;
+    border-radius: 7px;
+    font-size: 12px;
+  }
+  
+  .service-error {
+    color: #a52d35;
+    background: #fff0f0;
+  }
+  
+  .service-success {
+    color: #23734c;
+    background: #eaf7ef;
+  }
+  
+  .service-empty {
+    padding: 35px 15px;
+    text-align: center;
+    color: #928791;
+    font-size: 12px;
+  }
+  
+  .service-empty svg {
+    color: #b99b68;
+  }
+  
+  .service-empty h4 {
+    color: #493847;
+    margin: 12px 0 7px;
+  }
+  
+  .service-table-wrapper {
+    overflow-x: auto;
+  }
+  
+  .service-table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+    font-size: 11px;
+  }
+  
+  .service-table th {
+    text-align: left;
+    padding: 13px 10px;
+    background: #f8f6f4;
+    color: #827681;
+    font-weight: 600;
+  }
+  
+  .service-table td {
+    padding: 15px 10px;
+    border-bottom: 1px solid #eee9e6;
+    color: #493847;
+  }
+  
+  .service-table td small {
+    display: block;
+    color: #928791;
+    margin-top: 5px;
+    max-width: 180px;
+    white-space: normal;
+  }
+  
+  .service-table td strong {
+    color: #493347;
+  }
+  
+  .service-refresh {
+    padding: 9px;
+    border: 1px solid #eee9e6;
+    background: white;
+    color: #a17d45;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  
+  @media (max-width: 650px) {
+    .service-form-grid {
+      grid-template-columns: 1fr;
+    }
+  
+    .service-field.full-width {
+      grid-column: auto;
+    }
+  
+    .service-sales-card {
+      padding: 17px;
+    }
+  
+    .service-sales-total {
+      padding: 19px;
+    }
+  }
+  

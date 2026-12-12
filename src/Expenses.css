@@ -1,0 +1,261 @@
+.expenses-page {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  
+  .expenses-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  
+  .expenses-heading h2 {
+    font-family: Georgia, serif;
+    color: #352635;
+    font-size: 25px;
+    margin: 8px 0;
+  }
+  
+  .expenses-heading p,
+  .expenses-card-heading p {
+    color: #928791;
+    font-size: 12px;
+    margin: 0;
+  }
+  
+  .expenses-icon,
+  .expenses-card-heading > svg {
+    color: #a17d45;
+    background: #f7f1e8;
+    padding: 12px;
+    border-radius: 10px;
+    width: 46px;
+    height: 46px;
+  }
+  
+  .expenses-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 25px;
+    background: #493347;
+    color: white;
+    border-radius: 13px;
+  }
+  
+  .expenses-total span {
+    font-size: 10px;
+    letter-spacing: 1px;
+    opacity: .8;
+  }
+  
+  .expenses-total h2 {
+    font-size: 27px;
+    margin: 9px 0;
+  }
+  
+  .expenses-total p {
+    font-size: 11px;
+    opacity: .75;
+    margin: 0;
+  }
+  
+  .expenses-total > svg {
+    color: #d6b77b;
+  }
+  
+  .expenses-card {
+    background: white;
+    border: 1px solid #eee9e6;
+    border-radius: 13px;
+    padding: 24px;
+  }
+  
+  .expenses-card-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 23px;
+  }
+  
+  .expenses-card-heading h3 {
+    color: #493847;
+    font-size: 16px;
+    margin: 0 0 7px;
+  }
+  
+  .expenses-card-heading > svg {
+    padding: 12px;
+  }
+  
+  .expenses-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 19px;
+  }
+  
+  .expenses-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  
+  .expenses-field.full-width {
+    grid-column: 1 / -1;
+  }
+  
+  .expenses-field label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #493847;
+  }
+  
+  .expenses-field input,
+  .expenses-field select,
+  .expenses-field textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid #eae4e0;
+    border-radius: 8px;
+    outline: none;
+    background: white;
+    color: #493847;
+    font-family: inherit;
+    font-size: 12px;
+  }
+  
+  .expenses-field input:focus,
+  .expenses-field select:focus,
+  .expenses-field textarea:focus {
+    border-color: #b99b68;
+  }
+  
+  .expenses-field input:disabled {
+    background: #f8f6f4;
+    color: #8c818b;
+  }
+  
+  .expenses-field textarea {
+    resize: vertical;
+  }
+  
+  .expenses-save-button {
+    width: 100%;
+    padding: 14px;
+    margin-top: 20px;
+    border: none;
+    border-radius: 8px;
+    background: #493347;
+    color: white;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  
+  .expenses-save-button:hover {
+    background: #60465d;
+  }
+  
+  .expenses-save-button:disabled {
+    opacity: .6;
+    cursor: wait;
+  }
+  
+  .expenses-message {
+    padding: 12px;
+    margin-top: 15px;
+    border-radius: 7px;
+    font-size: 12px;
+  }
+  
+  .expenses-error {
+    color: #a52d35;
+    background: #fff0f0;
+  }
+  
+  .expenses-success {
+    color: #23734c;
+    background: #eaf7ef;
+  }
+  
+  .expenses-empty {
+    padding: 35px 15px;
+    text-align: center;
+    color: #928791;
+    font-size: 12px;
+  }
+  
+  .expenses-empty svg {
+    color: #b99b68;
+  }
+  
+  .expenses-empty h4 {
+    color: #493847;
+    margin: 12px 0 7px;
+  }
+  
+  .expenses-table-wrapper {
+    overflow-x: auto;
+  }
+  
+  .expenses-table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+    font-size: 11px;
+  }
+  
+  .expenses-table th {
+    text-align: left;
+    padding: 13px 10px;
+    background: #f8f6f4;
+    color: #827681;
+    font-weight: 600;
+  }
+  
+  .expenses-table td {
+    padding: 15px 10px;
+    border-bottom: 1px solid #eee9e6;
+    color: #493847;
+  }
+  
+  .expenses-table td small {
+    display: block;
+    color: #928791;
+    margin-top: 5px;
+    max-width: 180px;
+    white-space: normal;
+  }
+  
+  .expenses-table td strong {
+    color: #493347;
+  }
+  
+  .expenses-refresh {
+    padding: 9px;
+    border: 1px solid #eee9e6;
+    background: white;
+    color: #a17d45;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  
+  @media (max-width: 650px) {
+    .expenses-form-grid {
+      grid-template-columns: 1fr;
+    }
+  
+    .expenses-field.full-width {
+      grid-column: auto;
+    }
+  
+    .expenses-card {
+      padding: 17px;
+    }
+  
+    .expenses-total {
+      padding: 19px;
+    }
+  }

@@ -1,0 +1,395 @@
+.reports-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.reports-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.reports-heading h2 {
+  margin: 7px 0;
+  font-family: Georgia, serif;
+  color: #352635;
+  font-size: 25px;
+}
+
+.reports-heading p,
+.reports-section-heading p {
+  margin: 0;
+  color: #817782;
+  font-size: 13px;
+}
+
+.reports-refresh {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border: 1px solid #e8dfd9;
+  border-radius: 9px;
+  background: white;
+  color: #493347;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reports-refresh:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.reports-spinning {
+  animation: reports-spin 1s linear infinite;
+}
+
+@keyframes reports-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.reports-filter-card,
+.reports-banking-card {
+  padding: 22px;
+  border: 1px solid #eee9e6;
+  border-radius: 13px;
+  background: white;
+}
+
+.reports-filter-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #493347;
+}
+
+.reports-filter-title h3,
+.reports-section-heading h3 {
+  margin: 0;
+  color: #352635;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.reports-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 19px;
+}
+
+.reports-presets button {
+  padding: 9px 15px;
+  border: 1px solid #e9e2dd;
+  border-radius: 8px;
+  background: #fff;
+  color: #625762;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.reports-presets button:hover {
+  border-color: #c9b28a;
+}
+
+.reports-presets button.active {
+  border-color: #493347;
+  background: #493347;
+  color: white;
+}
+
+.reports-date-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.reports-date-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #6f626f;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.reports-date-fields input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid #e7e0dc;
+  border-radius: 8px;
+  background: #fff;
+  color: #352635;
+  font: inherit;
+  font-size: 13px;
+}
+
+.reports-date-fields input:focus {
+  outline: none;
+  border-color: #a17d45;
+  box-shadow: 0 0 0 3px rgba(161, 125, 69, 0.1);
+}
+
+.reports-period-caption {
+  margin: 13px 0 0;
+  color: #8a8088;
+  font-size: 12px;
+}
+
+.reports-error {
+  padding: 13px 16px;
+  border: 1px solid #f0d3d0;
+  border-radius: 9px;
+  background: #fff5f4;
+  color: #a33e36;
+  font-size: 13px;
+}
+
+.reports-loading {
+  padding: 45px 20px;
+  border: 1px solid #eee9e6;
+  border-radius: 13px;
+  background: white;
+  color: #756a75;
+  text-align: center;
+  font-size: 14px;
+}
+
+.reports-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.reports-metric-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #eee9e6;
+  border-radius: 13px;
+  background: white;
+}
+
+.reports-metric-icon,
+.reports-banking-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+.report-product {
+  background: #f1eaf5;
+  color: #704b83;
+}
+
+.report-service {
+  background: #f8f0e2;
+  color: #a17d45;
+}
+
+.report-total {
+  background: #eaf2ed;
+  color: #4e8061;
+}
+
+.report-expenses {
+  background: #f8eaea;
+  color: #a65c5c;
+}
+
+.reports-metric-title {
+  color: #766b75;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.reports-metric-card strong {
+  overflow-wrap: anywhere;
+  color: #352635;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.reports-metric-card small,
+.reports-bank-item small {
+  color: #948a93;
+  font-size: 11px;
+}
+
+.reports-net-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 25px;
+  border: 1px solid #e8dfd9;
+  border-radius: 13px;
+  background: #493347;
+  color: white;
+}
+
+.reports-net-card .eyebrow {
+  color: #d6b77b;
+}
+
+.reports-net-card h3 {
+  margin: 8px 0;
+  color: white;
+  font-family: Georgia, serif;
+  font-size: 19px;
+}
+
+.reports-net-card p {
+  margin: 0;
+  color: #e0d5df;
+  font-size: 12px;
+}
+
+.reports-net-card > strong {
+  color: #e4c98e;
+  font-size: 24px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.reports-net-card > strong.negative {
+  color: #ffb5aa;
+}
+
+.reports-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.reports-banking-icon {
+  flex-shrink: 0;
+  background: #f5efe4;
+  color: #9a7948;
+}
+
+.reports-section-heading p {
+  margin-top: 5px;
+}
+
+.reports-banking-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 22px;
+}
+
+.reports-bank-item {
+  padding: 17px;
+  border: 1px solid #eee9e6;
+  border-radius: 10px;
+  background: #fdfcfb;
+}
+
+.reports-bank-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: #766b75;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.reports-bank-item:first-child .reports-bank-label svg {
+  color: #4e8061;
+}
+
+.reports-bank-item:last-child .reports-bank-label svg {
+  color: #a65c5c;
+}
+
+.reports-bank-item > strong {
+  display: block;
+  margin-bottom: 6px;
+  color: #352635;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+
+.reports-bank-note {
+  margin: 15px 0 0;
+  color: #8a8088;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+@media (max-width: 1050px) {
+  .reports-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .reports-heading {
+    align-items: flex-start;
+  }
+
+  .reports-refresh {
+    padding: 10px;
+  }
+
+  .reports-refresh span {
+    display: none;
+  }
+
+  .reports-filter-card,
+  .reports-banking-card {
+    padding: 17px;
+  }
+
+  .reports-date-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .reports-metrics {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .reports-metric-card {
+    padding: 14px;
+  }
+
+  .reports-metric-card strong {
+    font-size: 16px;
+  }
+
+  .reports-net-card {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 20px;
+  }
+
+  .reports-net-card > strong {
+    text-align: left;
+    font-size: 22px;
+  }
+
+  .reports-banking-grid {
+    grid-template-columns: 1fr;
+  }
+}

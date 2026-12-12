@@ -1,0 +1,283 @@
+.stock-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.stock-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.stock-heading h2 {
+  font-family: Georgia, serif;
+  color: #352635;
+  font-size: 25px;
+  margin: 8px 0;
+}
+
+.stock-heading p,
+.stock-card-heading p {
+  color: #928791;
+  font-size: 12px;
+  margin: 0;
+}
+
+.stock-icon,
+.stock-card-heading > svg {
+  color: #a17d45;
+  background: #f7f1e8;
+  padding: 12px;
+  border-radius: 10px;
+  width: 46px;
+  height: 46px;
+}
+
+.stock-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.stock-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: white;
+  border: 1px solid #eee9e6;
+  border-radius: 13px;
+  padding: 20px;
+}
+
+.stock-summary-card span {
+  color: #928791;
+  font-size: 11px;
+}
+
+.stock-summary-card strong {
+  color: #493347;
+  font-size: 22px;
+}
+
+.stock-card {
+  background: white;
+  border: 1px solid #eee9e6;
+  border-radius: 13px;
+  padding: 24px;
+}
+
+.stock-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 23px;
+}
+
+.stock-card-heading h3 {
+  color: #493847;
+  font-size: 16px;
+  margin: 0 0 7px;
+}
+
+.stock-card-heading > svg {
+  padding: 12px;
+}
+
+.stock-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 19px;
+}
+
+.stock-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stock-full-width {
+  grid-column: 1 / -1;
+}
+
+.stock-field label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #493847;
+}
+
+.stock-field input,
+.stock-field select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #eae4e0;
+  border-radius: 8px;
+  outline: none;
+  background: white;
+  color: #493847;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.stock-field input:focus,
+.stock-field select:focus {
+  border-color: #b99b68;
+}
+
+.stock-save-button {
+  width: 100%;
+  padding: 14px;
+  margin-top: 20px;
+  border: none;
+  border-radius: 8px;
+  background: #493347;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.stock-save-button:hover {
+  background: #60465d;
+}
+
+.stock-save-button:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.stock-message {
+  padding: 12px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.stock-error {
+  color: #a52d35;
+  background: #fff0f0;
+}
+
+.stock-success {
+  color: #23734c;
+  background: #eaf7ef;
+}
+
+.stock-empty {
+  padding: 25px 15px;
+  text-align: center;
+  color: #928791;
+  font-size: 12px;
+}
+
+.stock-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 9px;
+  background: #fff7e9;
+  color: #966a25;
+  font-size: 12px;
+}
+
+.stock-warning p {
+  margin: 6px 0 0;
+  line-height: 1.5;
+}
+
+.stock-available {
+  margin: 18px 0 0;
+  color: #827681;
+  font-size: 12px;
+}
+
+.stock-available strong {
+  color: #493347;
+}
+
+.stock-refresh {
+  padding: 9px;
+  border: 1px solid #eee9e6;
+  background: white;
+  color: #a17d45;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.stock-refresh:disabled {
+  opacity: .5;
+  cursor: wait;
+}
+
+.stock-table-wrapper {
+  overflow-x: auto;
+}
+
+.stock-table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+.stock-table th {
+  text-align: left;
+  padding: 13px 10px;
+  background: #f8f6f4;
+  color: #827681;
+  font-weight: 600;
+}
+
+.stock-table td {
+  padding: 15px 10px;
+  border-bottom: 1px solid #eee9e6;
+  color: #493847;
+}
+
+.stock-table td strong {
+  color: #493347;
+}
+
+.stock-status {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.stock-status.low {
+  background: #fff0f0;
+  color: #a52d35;
+}
+
+.stock-status.normal {
+  background: #eaf7ef;
+  color: #23734c;
+}
+
+.stock-footnote {
+  margin: 18px 0 0;
+  color: #928791;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+@media (max-width: 700px) {
+  .stock-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stock-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stock-full-width {
+    grid-column: auto;
+  }
+
+  .stock-card {
+    padding: 17px;
+  }
+}
