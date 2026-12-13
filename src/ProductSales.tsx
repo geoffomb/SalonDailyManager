@@ -20,6 +20,12 @@ type ProductSale = {
   notes: string | null;
 };
 
+type BankAccount = {
+  id: string;
+  account_name: string;
+  bank_name: string | null;
+};
+
 type Props = {
   selectedDate: string;
 };
@@ -30,6 +36,8 @@ export default function ProductSales({ selectedDate }: Props) {
   const [quantity, setQuantity] = useState('1');
   const [unitPrice, setUnitPrice] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
+  const [bankAccountId, setBankAccountId] = useState('');
+  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(true);
@@ -71,6 +79,33 @@ export default function ProductSales({ selectedDate }: Props) {
     loadSales();
   }, [selectedDate]);
 
+  useEffect(() => {
+    async function loadBankAccounts() {
+      const { data, error } = await supabase
+        .from('bank_accounts')
+        .select('id, account_name, bank_name')
+        .eq('is_active', true)
+        .lte('opening_date', selectedDate)
+        .order('account_name');
+
+      if (error) {
+        setError(`Unable to load bank accounts: ${error.message}`);
+        return;
+      }
+
+      setBankAccounts(
+        ((data || []) as BankAccount[]).filter(
+          (account) =>
+            !['cash', 'mpesa', 'm-pesa'].includes(
+              account.account_name.trim().toLowerCase()
+            )
+        )
+      );
+    }
+
+    loadBankAccounts();
+  }, [selectedDate]);
+
   async function handleSubmit(
     event: FormEvent<HTMLFormElement>
   ) {
@@ -93,6 +128,11 @@ export default function ProductSales({ selectedDate }: Props) {
       return;
     }
 
+    if (paymentMethod === 'bank' && !bankAccountId) {
+      setError('Please select the bank account receiving this payment.');
+      return;
+    }
+
     setLoading(true);
 
     const { error } = await supabase.from('sales').insert({
@@ -103,6 +143,8 @@ export default function ProductSales({ selectedDate }: Props) {
       unit_price: Number(unitPrice),
       total_amount: Number(total.toFixed(2)),
       payment_method: paymentMethod,
+      bank_account_id: paymentMethod === 'bank' ? bankAccountId : null,
+      banking_sync_enabled: true,
       notes: notes.trim() || null,
     });
 
@@ -115,6 +157,7 @@ export default function ProductSales({ selectedDate }: Props) {
       setQuantity('1');
       setUnitPrice('');
       setPaymentMethod('cash');
+      setBankAccountId('');
       setNotes('');
 
       await loadSales();
@@ -230,15 +273,39 @@ export default function ProductSales({ selectedDate }: Props) {
               <label>Payment Method *</label>
               <select
                 value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
+                onChange={(e) => {
+                  setPaymentMethod(e.target.value);
+                  setBankAccountId('');
+                }}
               >
                 <option value="cash">Cash</option>
                 <option value="mpesa">M-Pesa</option>
                 <option value="bank">Bank</option>
-                <option value="card">Card</option>
                 <option value="other">Other</option>
               </select>
             </div>
+
+            {paymentMethod === 'bank' && (
+              <div className="product-field">
+                <label>Bank Account *</label>
+                <select
+                  value={bankAccountId}
+                  onChange={(e) => setBankAccountId(e.target.value)}
+                  required
+                >
+                  <option value="">Select bank account</option>
+                  {bankAccounts.map((account) => (
+                    <option key={account.id} value={account.id}>
+                      {account.account_name}
+                      {account.bank_name ? ` — ${account.bank_name}` : ''}
+                    </option>
+                  ))}
+                </select>
+                {bankAccounts.length === 0 && (
+                  <small>No active bank accounts are available for this date.</small>
+                )}
+              </div>
+            )}
 
             <div className="product-field">
               <label>Sale Date</label>
