@@ -30,12 +30,21 @@ type ExpenseRow = {
 };
 
 type BankRow = {
+  bank_account_id: string;
   transaction_date: string;
   transaction_type: 'deposit' | 'withdrawal';
   amount: number | string;
 };
 
+type BankAccountRow = {
+  id: string;
+  opening_balance: number | string;
+  opening_date: string;
+};
+
 type ReportData = {
+  openingBankBalance: number;
+  closingBankBalance: number;
   productSales: number;
   serviceSales: number;
   expenses: number;
@@ -112,6 +121,8 @@ function getPresetRange(preset: Preset, anchor: string) {
 }
 
 const emptyReport: ReportData = {
+  openingBankBalance: 0,
+  closingBankBalance: 0,
   productSales: 0,
   serviceSales: 0,
   expenses: 0,
@@ -157,7 +168,7 @@ export default function Reports({ selectedDate }: Props) {
     setError('');
 
     try {
-      const [products, services, expenses, bankTransactions] = await Promise.all([
+      const [products, services, expenses, bankAccounts, bankTransactions] = await Promise.all([
         fetchAllPages<SalesRow>(async (from, to) =>
           await supabase
             .from('sales')
@@ -190,26 +201,83 @@ export default function Reports({ selectedDate }: Props) {
             .range(from, to)
         ),
 
+        supabase
+          .from('bank_accounts')
+          .select('id, opening_balance, opening_date'),
         fetchAllPages<BankRow>(async (from, to) =>
           await supabase
             .from('bank_transactions')
-            .select('transaction_date, transaction_type, amount')
-            .gte('transaction_date', startDate)
+            .select('bank_account_id, transaction_date, transaction_type, amount')
             .lte('transaction_date', endDate)
             .order('transaction_date', { ascending: true })
             .range(from, to)
         ),
       ]);
 
-      const deposits = bankTransactions.filter(
-        (transaction) => transaction.transaction_type === 'deposit'
+      if (bankAccounts.error) {
+        throw new Error(bankAccounts.error.message);
+      }
+
+      const accounts = (bankAccounts.data || []) as BankAccountRow[];
+
+      const openingBankBalance =
+        accounts
+          .filter((account) => account.opening_date <= startDate)
+          .reduce(
+            (total, account) => total + Number(account.opening_balance || 0),
+            0
+          ) +
+        bankTransactions
+          .filter((transaction) => transaction.transaction_date < startDate)
+          .reduce(
+            (total, transaction) =>
+              total +
+              (transaction.transaction_type === 'deposit'
+                ? Number(transaction.amount || 0)
+                : -Number(transaction.amount || 0)),
+            0
+          );
+
+      const periodBankTransactions = bankTransactions.filter(
+        (transaction) =>
+          transaction.transaction_date >= startDate &&
+          transaction.transaction_date <= endDate
       );
 
-      const withdrawals = bankTransactions.filter(
+      const deposits = periodBankTransactions.filter(
+        (transaction) => transaction.transaction_type === 'deposit'
+      );
+      const withdrawals = periodBankTransactions.filter(
         (transaction) => transaction.transaction_type === 'withdrawal'
       );
 
+      const depositsTotal = deposits.reduce(
+        (total, row) => total + Number(row.amount || 0),
+        0
+      );
+      const withdrawalsTotal = withdrawals.reduce(
+        (total, row) => total + Number(row.amount || 0),
+        0
+      );
+
+      const openingBalancesAddedDuringPeriod = accounts
+        .filter(
+          (account) =>
+            account.opening_date > startDate &&
+            account.opening_date <= endDate
+        )
+        .reduce(
+          (total, account) => total + Number(account.opening_balance || 0),
+          0
+        );
+
       setReport({
+        openingBankBalance,
+        closingBankBalance:
+          openingBankBalance +
+          openingBalancesAddedDuringPeriod +
+          depositsTotal -
+          withdrawalsTotal,
         productSales: products.reduce(
           (total, row) => total + Number(row.total_amount || 0),
           0
@@ -390,6 +458,50 @@ export default function Reports({ selectedDate }: Props) {
             })}
           </section>
 
+          <section className="reports-metrics reports-bank-metrics">
+            {[
+              {
+                title: 'Opening Bank Balance',
+                value: money(report.openingBankBalance),
+                count: 'At start of report period',
+                icon: Wallet,
+                className: 'report-service',
+              },
+              {
+                title: 'Banking Deposits',
+                value: money(report.deposits),
+                count: `${report.depositCount} transactions`,
+                icon: ArrowDownCircle,
+                className: 'report-total',
+              },
+              {
+                title: 'Banking Withdrawals',
+                value: money(report.withdrawals),
+                count: `${report.withdrawalCount} transactions`,
+                icon: ArrowUpCircle,
+                className: 'report-expenses',
+              },
+              {
+                title: 'Closing Bank Balance',
+                value: money(report.closingBankBalance),
+                count: 'At end of report period',
+                icon: TrendingUp,
+                className: 'report-product',
+              },
+            ].map((card) => {
+              const Icon = card.icon;
+              return (
+                <article className="reports-metric-card" key={card.title}>
+                  <div className={`reports-metric-icon ${card.className}`}>
+                    <Icon size={20} />
+                  </div>
+                  <span className="reports-metric-title">{card.title}</span>
+                  <strong>{card.value}</strong>
+                  <small>{card.count}</small>
+                </article>
+              );
+            })}
+          </section>
           <section className="reports-net-card">
             <div>
               <span className="eyebrow">BOTTOM LINE</span>
