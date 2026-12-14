@@ -45,6 +45,13 @@ function quantity(value: number) {
   });
 }
 
+function money(value: number) {
+  return `KES ${Number(value).toLocaleString('en-KE', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
 export default function Stock({ selectedDate }: Props) {
   const [items, setItems] = useState<StockBalance[]>([]);
   const [movements, setMovements] = useState<StockMovement[]>([]);
@@ -419,6 +426,10 @@ export default function Stock({ selectedDate }: Props) {
   }
 
   const totalItems = items.length;
+  const totalStockValue = items.reduce((total, item) => {
+    if (item.buying_price === null) return total;
+    return total + item.current_quantity * Number(item.buying_price);
+  }, 0);
   const lowStockItems = items.filter(
     (item) => item.current_quantity <= Number(item.minimum_quantity)
   );
@@ -454,6 +465,10 @@ export default function Stock({ selectedDate }: Props) {
         <div className="stock-summary-card">
           <span>Movements on {selectedDate}</span>
           <strong>{fetching ? '—' : movements.length}</strong>
+        </div>
+        <div className="stock-summary-card">
+          <span>Total Stock Value</span>
+          <strong>{fetching ? '—' : money(totalStockValue)}</strong>
         </div>
       </div>
 
@@ -720,6 +735,8 @@ export default function Stock({ selectedDate }: Props) {
                   <th>Item</th>
                   <th>Category</th>
                   <th>Available</th>
+                  <th>Buying Price</th>
+                  <th>Stock Value</th>
                   <th>Minimum</th>
                   <th>Status</th>
                   <th>Actions</th>
@@ -736,6 +753,16 @@ export default function Stock({ selectedDate }: Props) {
                       <td>{item.category || '—'}</td>
                       <td>
                         {quantity(item.current_quantity)} {item.unit}
+                      </td>
+                      <td>
+                        {item.buying_price === null
+                          ? 'Not Set'
+                          : money(Number(item.buying_price))}
+                      </td>
+                      <td>
+                        {item.buying_price === null
+                          ? '—'
+                          : money(item.current_quantity * Number(item.buying_price))}
                       </td>
                       <td>
                         {quantity(Number(item.minimum_quantity))} {item.unit}
