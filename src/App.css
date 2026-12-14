@@ -523,3 +523,22 @@ button {
     font-size: 9px;
   }
 }
+
+.view-records-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 9px 13px;
+  border: 1px solid #d6b77b;
+  border-radius: 8px;
+  background: #30202e;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.view-records-button:hover {
+  background: #493447;
+}

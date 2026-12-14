@@ -1,0 +1,205 @@
+.daily-records-page {
+  display: grid;
+  gap: 20px;
+}
+
+.daily-records-heading,
+.daily-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+
+.daily-records-heading h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: 25px;
+  color: #352635;
+  margin: 7px 0;
+}
+
+.daily-records-heading p {
+  color: #928791;
+  font-size: 12px;
+  margin: 0;
+}
+
+.daily-refresh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #eae4e0;
+  background: white;
+  color: #493847;
+  border-radius: 9px;
+  padding: 10px 14px;
+}
+
+.daily-refresh:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.daily-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.daily-summary-card,
+.daily-record-card {
+  background: white;
+  border: 1px solid #eee9e6;
+  border-radius: 13px;
+  padding: 20px;
+}
+
+.daily-summary-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  color: #a17d45;
+}
+
+.daily-summary-card span {
+  color: #827681;
+  font-size: 11px;
+}
+
+.daily-summary-card strong {
+  color: #352635;
+  font-size: 19px;
+}
+
+.daily-summary-card small {
+  color: #aaa0a8;
+  font-size: 10px;
+}
+
+.daily-record-card {
+  min-width: 0;
+}
+
+.daily-section-heading {
+  margin-bottom: 17px;
+}
+
+.daily-section-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #493847;
+  font-size: 14px;
+  margin: 0;
+}
+
+.daily-section-heading h3 svg {
+  color: #a17d45;
+}
+
+.daily-section-heading > strong {
+  color: #493847;
+  font-size: 13px;
+}
+
+.daily-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.daily-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.daily-table th {
+  color: #998b95;
+  font-weight: 600;
+  background: #faf8f6;
+  padding: 12px 10px;
+}
+
+.daily-table td {
+  color: #655965;
+  padding: 13px 10px;
+  border-bottom: 1px solid #f1eeeb;
+}
+
+.daily-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.daily-positive {
+  color: #27835d !important;
+  font-weight: 700;
+}
+
+.daily-negative {
+  color: #b45b55 !important;
+  font-weight: 700;
+}
+
+.daily-bank-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  color: #817680;
+  font-size: 11px;
+}
+
+.daily-empty {
+  text-align: center;
+  color: #9c919a;
+  font-size: 12px;
+  padding: 22px 10px;
+}
+
+.daily-error {
+  background: #fff1f0;
+  border: 1px solid #f0d0cc;
+  color: #a3433d;
+  border-radius: 9px;
+  padding: 13px;
+  font-size: 12px;
+}
+
+.daily-records-note {
+  color: #998b95;
+  font-size: 11px;
+  margin: 0;
+}
+
+@media (max-width: 1100px) {
+  .daily-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .daily-records-heading {
+    align-items: flex-start;
+  }
+
+  .daily-summary-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .daily-summary-card,
+  .daily-record-card {
+    padding: 15px;
+  }
+
+  .daily-summary-card strong {
+    font-size: 15px;
+  }
+
+  .daily-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

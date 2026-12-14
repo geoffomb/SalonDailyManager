@@ -5,6 +5,7 @@ import {
   RefreshCw,
   ArrowDownCircle,
   ArrowUpCircle,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import './Banking.css';
@@ -56,6 +57,12 @@ export default function Banking({ selectedDate }: Props) {
   const [amount, setAmount] = useState('');
   const [reference, setReference] = useState('');
   const [description, setDescription] = useState('');
+  const [transferFromAccountId, setTransferFromAccountId] = useState('');
+  const [transferToAccountId, setTransferToAccountId] = useState('');
+  const [transferAmount, setTransferAmount] = useState('');
+  const [transferFee, setTransferFee] = useState('0');
+  const [transferDescription, setTransferDescription] = useState('');
+  const [transferReference, setTransferReference] = useState('');
   const [fetching, setFetching] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -234,6 +241,63 @@ export default function Banking({ selectedDate }: Props) {
       setAmount('');
       setReference('');
       setDescription('');
+      await loadBanking();
+    }
+
+    setSaving(false);
+  }
+
+  async function handleAddTransfer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    setSuccess('');
+
+    const transferValue = Number(transferAmount);
+    const feeValue = Number(transferFee || 0);
+
+    if (!transferFromAccountId || !transferToAccountId) {
+      setError('Please select both sending and receiving accounts.');
+      return;
+    }
+
+    if (transferFromAccountId === transferToAccountId) {
+      setError('Sending and receiving accounts must be different.');
+      return;
+    }
+
+    if (!Number.isFinite(transferValue) || transferValue <= 0) {
+      setError('Transfer amount must be greater than zero.');
+      return;
+    }
+
+    if (!Number.isFinite(feeValue) || feeValue < 0) {
+      setError('Transfer fee cannot be negative.');
+      return;
+    }
+
+    setSaving(true);
+
+    const { error: transferError } = await supabase.rpc(
+      'create_bank_transfer',
+      {
+        p_from_account_id: transferFromAccountId,
+        p_to_account_id: transferToAccountId,
+        p_transaction_date: selectedDate,
+        p_amount: Number(transferValue.toFixed(2)),
+        p_transfer_fee: Number(feeValue.toFixed(2)),
+        p_description: transferDescription.trim() || null,
+        p_reference: transferReference.trim() || null,
+      }
+    );
+
+    if (transferError) {
+      setError(`Unable to record transfer: ${transferError.message}`);
+    } else {
+      setSuccess('Transfer recorded successfully. The transfer fee has also been recorded as an expense, if entered.');
+      setTransferAmount('');
+      setTransferFee('0');
+      setTransferDescription('');
+      setTransferReference('');
       await loadBanking();
     }
 
@@ -442,6 +506,124 @@ export default function Banking({ selectedDate }: Props) {
 
             <button className="banking-save-button" type="submit" disabled={saving || fetching}>
               {saving ? 'Saving...' : `Record ${transactionType === 'deposit' ? 'Deposit' : 'Withdrawal'}`}
+            </button>
+          </form>
+        )}
+      </div>
+
+      <div className="banking-card">
+        <div className="banking-card-heading">
+          <div>
+            <h3>Transfer Between Accounts</h3>
+            <p>Move money between Cash, M-Pesa and bank accounts.</p>
+          </div>
+          <ArrowLeftRight size={21} />
+        </div>
+
+        {accounts.length < 2 ? (
+          <p className="banking-empty">
+            You need at least two bank accounts opened by this date to make a transfer.
+          </p>
+        ) : (
+          <form onSubmit={handleAddTransfer}>
+            <div className="banking-form-grid">
+              <div className="banking-field">
+                <label>Sending Account *</label>
+                <select
+                  value={transferFromAccountId}
+                  onChange={(event) => {
+                    setTransferFromAccountId(event.target.value);
+                    if (event.target.value === transferToAccountId) {
+                      setTransferToAccountId('');
+                    }
+                  }}
+                  required
+                >
+                  <option value="">Select sending account</option>
+                  {accounts.map((account) => (
+                    <option key={account.id} value={account.id}>
+                      {account.account_name}
+                      {account.bank_name ? ` — ${account.bank_name}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="banking-field">
+                <label>Receiving Account *</label>
+                <select
+                  value={transferToAccountId}
+                  onChange={(event) => setTransferToAccountId(event.target.value)}
+                  required
+                >
+                  <option value="">Select receiving account</option>
+                  {accounts
+                    .filter((account) => account.id !== transferFromAccountId)
+                    .map((account) => (
+                      <option key={account.id} value={account.id}>
+                        {account.account_name}
+                        {account.bank_name ? ` — ${account.bank_name}` : ''}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div className="banking-field">
+                <label>Transfer Amount (KES) *</label>
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={transferAmount}
+                  onChange={(event) => setTransferAmount(event.target.value)}
+                  placeholder="0.00"
+                  required
+                />
+              </div>
+
+              <div className="banking-field">
+                <label>Transfer Fee (KES)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={transferFee}
+                  onChange={(event) => setTransferFee(event.target.value)}
+                  placeholder="0.00"
+                />
+              </div>
+
+              <div className="banking-field">
+                <label>Reference (Optional)</label>
+                <input
+                  value={transferReference}
+                  onChange={(event) => setTransferReference(event.target.value)}
+                  placeholder="Transfer reference"
+                />
+              </div>
+
+              <div className="banking-field">
+                <label>Description (Optional)</label>
+                <input
+                  value={transferDescription}
+                  onChange={(event) => setTransferDescription(event.target.value)}
+                  placeholder="Reason or details"
+                />
+              </div>
+            </div>
+
+            <p className="banking-footnote">
+              The transfer fee is deducted from the sending account and automatically
+              recorded under Expenses as Transfer Fees. The receiving account gets
+              only the transfer amount.
+            </p>
+
+            <button
+              className="banking-save-button"
+              type="submit"
+              disabled={saving || fetching}
+            >
+              {saving ? 'Saving Transfer...' : 'Record Transfer'}
             </button>
           </form>
         )}

@@ -8,6 +8,7 @@ import Expenses from './Expenses';
 import Banking from './Banking';
 import Stock from './Stock';
 import Reports from './Reports';
+import DailyRecords from './DailyRecords';
 import {
   LayoutDashboard,
   ShoppingBag,
@@ -35,6 +36,7 @@ const navigation = [
   { name: 'Banking', icon: Landmark },
   { name: 'Stock', icon: Package },
   { name: 'Reports', icon: FileText },
+  { name: 'Daily Records', icon: CalendarDays },
 ];
 
 type DashboardTotals = {
@@ -610,6 +612,9 @@ function App() {
                       RECORD KEEPING
                     </span>
                     <h2>Daily Records</h2>
+                    <button className="view-records-button" onClick={() => setActivePage("Daily Records")}>
+                      View Daily Records <ArrowUpRight size={16} />
+                    </button>
                   </div>
                 </div>
 
@@ -644,6 +649,8 @@ function App() {
             <Stock selectedDate={selectedDate} />
           ) : activePage === 'Reports' ? (
             <Reports selectedDate={selectedDate} />
+          ) : activePage === 'Daily Records' ? (
+            <DailyRecords selectedDate={selectedDate} />
           ) : (
 
             /* Other sections */
