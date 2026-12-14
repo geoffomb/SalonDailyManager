@@ -412,6 +412,13 @@ function App() {
             Sign out
           </button>
 
+                  <div className="developer-top-credit" aria-label="Developed by Mogoko Ombuki">
+            <img
+              className="developer-logo"
+              src="/mogoko-ombuki-tech-emblem.png"
+              alt="Mogoko Ombuki"
+            />
+          </div>
         </header>
 
         {/* Page content */}
@@ -683,6 +690,7 @@ function App() {
           <footer className="page-footer">
             <span>Salon Daily Manager</span>
             <span>Simple records. Better decisions.</span>
+            <span className="developer-footer-credit">MO · Developed by Mogoko Ombuki</span>
           </footer>
 
         </section>
