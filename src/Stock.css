@@ -281,3 +281,87 @@
     padding: 17px;
   }
 }
+
+/* Stock item editing */
+.stock-edit-form {
+  margin: 18px 0;
+  padding: 20px;
+  border: 1px solid #eae4e0;
+  border-radius: 10px;
+  background: #fcfaf9;
+}
+
+.stock-edit-form h4 {
+  margin: 0 0 18px;
+  color: #493347;
+  font-family: Georgia, serif;
+  font-size: 16px;
+}
+
+.stock-edit-note {
+  margin: 14px 0 0;
+  color: #827681;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.stock-edit-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.stock-edit-actions .stock-save-button {
+  flex: 1;
+  margin-top: 0;
+}
+
+.stock-cancel-button {
+  padding: 12px 20px;
+  border: 1px solid #eae4e0;
+  border-radius: 8px;
+  background: white;
+  color: #493847;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.stock-cancel-button:hover {
+  background: #f5f1ee;
+}
+
+.stock-edit-button {
+  padding: 7px 13px;
+  border: 1px solid #b99b68;
+  border-radius: 7px;
+  background: white;
+  color: #80643d;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.stock-edit-button:hover {
+  background: #f8f3e9;
+}
+
+.stock-edit-button:disabled,
+.stock-cancel-button:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+@media (max-width: 600px) {
+  .stock-edit-form {
+    padding: 14px;
+  }
+
+  .stock-edit-actions {
+    flex-direction: column;
+  }
+
+  .stock-cancel-button {
+    width: 100%;
+  }
+}

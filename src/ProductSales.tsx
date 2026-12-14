@@ -26,6 +26,13 @@ type BankAccount = {
   bank_name: string | null;
 };
 
+type StockOption = {
+  id: string;
+  item_name: string;
+  unit: string;
+  buying_price: number | string | null;
+};
+
 type Props = {
   selectedDate: string;
 };
@@ -38,6 +45,9 @@ export default function ProductSales({ selectedDate }: Props) {
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [bankAccountId, setBankAccountId] = useState('');
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
+  const [stockItems, setStockItems] = useState<StockOption[]>([]);
+  const [selectedStockItemId, setSelectedStockItemId] = useState('');
+
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(true);
@@ -78,6 +88,25 @@ export default function ProductSales({ selectedDate }: Props) {
   useEffect(() => {
     loadSales();
   }, [selectedDate]);
+
+  useEffect(() => {
+    async function loadStockItems() {
+      const { data, error } = await supabase
+        .from('stock_items')
+        .select('id, item_name, unit, buying_price')
+        .eq('is_active', true)
+        .order('item_name');
+
+      if (error) {
+        setError(`Unable to load stock items: ${error.message}`);
+        return;
+      }
+
+      setStockItems((data || []) as StockOption[]);
+    }
+
+    loadStockItems();
+  }, []);
 
   useEffect(() => {
     async function loadBankAccounts() {
@@ -135,25 +164,98 @@ export default function ProductSales({ selectedDate }: Props) {
 
     setLoading(true);
 
-    const { error } = await supabase.from('sales').insert({
-      transaction_date: selectedDate,
-      sale_type: 'product',
-      item_name: itemName.trim(),
-      quantity: Number(quantity),
-      unit_price: Number(unitPrice),
-      total_amount: Number(total.toFixed(2)),
-      payment_method: paymentMethod,
-      bank_account_id: paymentMethod === 'bank' ? bankAccountId : null,
-      banking_sync_enabled: true,
-      notes: notes.trim() || null,
-    });
+    try {
+      let buyingPrice: number | null = null;
+      let costWarning = '';
 
-    if (error) {
-      setError(error.message);
-    } else {
-      setSuccess('Product sale saved successfully.');
+      if (selectedStockItemId) {
+        const { data: stockItem, error: stockError } = await supabase
+          .from('stock_items')
+          .select('id, buying_price')
+          .eq('id', selectedStockItemId)
+          .maybeSingle();
 
+        if (stockError || !stockItem) {
+          costWarning =
+            ' The sale was saved, but its stock cost could not be retrieved.';
+        } else if (stockItem.buying_price === null) {
+          costWarning =
+            ' The sale was saved, but cost was not recorded because this stock item has no buying price.';
+        } else {
+          const parsedBuyingPrice = Number(stockItem.buying_price);
+          if (Number.isFinite(parsedBuyingPrice) && parsedBuyingPrice >= 0) {
+            buyingPrice = parsedBuyingPrice;
+          } else {
+            costWarning =
+              ' The sale was saved, but the stock buying price was invalid, so cost was not recorded.';
+          }
+        }
+      }
+
+      const { data: sale, error: saleError } = await supabase
+        .from('sales')
+        .insert({
+          transaction_date: selectedDate,
+          sale_type: 'product',
+          item_name: itemName.trim(),
+          stock_item_id: selectedStockItemId || null,
+          quantity: Number(quantity),
+          unit_price: Number(unitPrice),
+          total_amount: Number(total.toFixed(2)),
+          payment_method: paymentMethod,
+          bank_account_id: paymentMethod === 'bank' ? bankAccountId : null,
+          banking_sync_enabled: true,
+          notes: notes.trim() || null,
+        })
+        .select('id')
+        .single();
+
+      if (saleError || !sale) {
+        setError(saleError?.message || 'Unable to save the product sale.');
+        return;
+      }
+
+      if (selectedStockItemId && buyingPrice !== null) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const userId = sessionData.session?.user.id;
+
+        if (!userId) {
+          costWarning =
+            ' The sale was saved, but no cost snapshot was recorded because the login session could not be verified.';
+        } else {
+          const saleTotal = Number(total.toFixed(2));
+          const totalCost = Number(
+            (buyingPrice * Number(quantity)).toFixed(2)
+          );
+
+          const { error: snapshotError } = await supabase
+            .from('sale_cost_snapshots')
+            .insert({
+              sale_id: sale.id,
+              stock_item_id: selectedStockItemId,
+              buying_price: buyingPrice,
+              selling_price: Number(unitPrice),
+              quantity: Number(quantity),
+              total_sales: saleTotal,
+              total_cost: totalCost,
+              profit: Number((saleTotal - totalCost).toFixed(2)),
+              created_by: userId,
+            });
+
+          if (snapshotError) {
+            costWarning =
+              ` The sale was saved, but its cost snapshot failed: ${snapshotError.message}`;
+          }
+        }
+      }
+
+      setSuccess(
+        costWarning
+          ? `Product sale saved successfully.${costWarning}`
+          : 'Product sale and cost snapshot saved successfully.'
+      );
       setItemName('');
+      setSelectedStockItemId('');
       setQuantity('1');
       setUnitPrice('');
       setPaymentMethod('cash');
@@ -161,9 +263,15 @@ export default function ProductSales({ selectedDate }: Props) {
       setNotes('');
 
       await loadSales();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'An unexpected error occurred while saving the sale.'
+      );
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   }
 
   async function handleDelete(id: string) {
@@ -234,12 +342,43 @@ export default function ProductSales({ selectedDate }: Props) {
           <div className="product-form-grid">
 
             <div className="product-field full-width">
+              <label>Link to Stock Item (Optional)</label>
+              <select
+                value={selectedStockItemId}
+                onChange={(e) => {
+                  const stockId = e.target.value;
+                  setSelectedStockItemId(stockId);
+                  const selectedItem = stockItems.find(
+                    (item) => item.id === stockId
+                  );
+                  if (selectedItem) {
+                    setItemName(selectedItem.item_name);
+                  }
+                }}
+              >
+                <option value="">No stock item selected</option>
+                {stockItems.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.item_name} ({item.unit})
+                  </option>
+                ))}
+              </select>
+              <small>
+                Select a stock item to record its buying cost and profit.
+                Stock quantities will not be changed.
+              </small>
+            </div>
+
+            <div className="product-field full-width">
               <label>Product or Material Name *</label>
               <input
                 type="text"
                 placeholder="e.g. Shampoo, Braids, Hair Oil"
                 value={itemName}
-                onChange={(e) => setItemName(e.target.value)}
+                onChange={(e) => {
+                  setItemName(e.target.value);
+                  setSelectedStockItemId('');
+                }}
                 required
               />
             </div>

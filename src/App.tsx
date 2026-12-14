@@ -7,6 +7,7 @@ import ServiceSales from './ServiceSales';
 import Expenses from './Expenses';
 import Banking from './Banking';
 import Stock from './Stock';
+import StockProfit from './StockProfit';
 import Reports from './Reports';
 import DailyRecords from './DailyRecords';
 import {
@@ -35,6 +36,7 @@ const navigation = [
   { name: 'Expenses', icon: Receipt },
   { name: 'Banking', icon: Landmark },
   { name: 'Stock', icon: Package },
+  { name: 'Stock Cost & Profit', icon: TrendingUp },
   { name: 'Reports', icon: FileText },
   { name: 'Daily Records', icon: CalendarDays },
 ];
@@ -647,6 +649,8 @@ function App() {
             <Banking selectedDate={selectedDate} />
           ) : activePage === 'Stock' ? (
             <Stock selectedDate={selectedDate} />
+          ) : activePage === 'Stock Cost & Profit' ? (
+            <StockProfit selectedDate={selectedDate} />
           ) : activePage === 'Reports' ? (
             <Reports selectedDate={selectedDate} />
           ) : activePage === 'Daily Records' ? (

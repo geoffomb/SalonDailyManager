@@ -11,6 +11,7 @@ type StockItem = {
   unit: string;
   opening_quantity: number | string;
   minimum_quantity: number | string;
+  buying_price: number | string | null;
   is_active: boolean;
 };
 
@@ -52,6 +53,12 @@ export default function Stock({ selectedDate }: Props) {
   const [unit, setUnit] = useState('piece');
   const [openingQuantity, setOpeningQuantity] = useState('0');
   const [minimumQuantity, setMinimumQuantity] = useState('0');
+  const [buyingPrice, setBuyingPrice] = useState('');
+  const [editingItemId, setEditingItemId] = useState('');
+  const [editItemName, setEditItemName] = useState('');
+  const [editCategory, setEditCategory] = useState('');
+  const [editMinimumQuantity, setEditMinimumQuantity] = useState('0');
+  const [editBuyingPrice, setEditBuyingPrice] = useState('');
   const [selectedItemId, setSelectedItemId] = useState('');
   const [movementType, setMovementType] =
     useState<StockMovement['movement_type']>('received');
@@ -68,7 +75,7 @@ export default function Stock({ selectedDate }: Props) {
 
     const { data: itemData, error: itemError } = await supabase
       .from('stock_items')
-      .select('id, item_name, category, unit, opening_quantity, minimum_quantity, is_active')
+      .select('id, item_name, category, unit, opening_quantity, minimum_quantity, buying_price, is_active')
       .eq('is_active', true)
       .order('item_name', { ascending: true });
 
@@ -146,6 +153,7 @@ export default function Stock({ selectedDate }: Props) {
     const name = itemName.trim();
     const enteredQuantity = Number(openingQuantity);
     const minimum = Number(minimumQuantity);
+    const enteredBuyingPrice = buyingPrice.trim() === '' ? null : Number(buyingPrice);
     const enteredUnit = unit.trim() || 'piece';
 
     if (!name) {
@@ -157,9 +165,11 @@ export default function Stock({ selectedDate }: Props) {
       !Number.isFinite(enteredQuantity) ||
       enteredQuantity < 0 ||
       !Number.isFinite(minimum) ||
-      minimum < 0
+      minimum < 0 ||
+      (enteredBuyingPrice !== null &&
+        (!Number.isFinite(enteredBuyingPrice) || enteredBuyingPrice < 0))
     ) {
-      setError('Quantities must be zero or greater.');
+      setError('Quantities and buying price must be zero or greater.');
       return;
     }
 
@@ -231,6 +241,7 @@ export default function Stock({ selectedDate }: Props) {
             unit: enteredUnit,
             opening_quantity: enteredQuantity,
             minimum_quantity: minimum,
+            buying_price: enteredBuyingPrice,
           })
           .select('id')
           .single();
@@ -248,7 +259,99 @@ export default function Stock({ selectedDate }: Props) {
       setUnit('piece');
       setOpeningQuantity('0');
       setMinimumQuantity('0');
+      setBuyingPrice('');
 
+      await loadStock();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'An unexpected error occurred.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function startEditing(item: StockBalance) {
+    setEditingItemId(item.id);
+    setEditItemName(item.item_name);
+    setEditCategory(item.category ?? '');
+    setEditMinimumQuantity(String(item.minimum_quantity));
+    setEditBuyingPrice(
+      item.buying_price === null ? '' : String(item.buying_price)
+    );
+    setError('');
+    setSuccess('');
+  }
+
+  function cancelEditing() {
+    setEditingItemId('');
+    setEditItemName('');
+    setEditCategory('');
+    setEditMinimumQuantity('0');
+    setEditBuyingPrice('');
+  }
+
+  async function handleUpdateItem(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    setSuccess('');
+
+    const name = editItemName.trim();
+    const minimum = Number(editMinimumQuantity);
+    const buying = editBuyingPrice.trim() === '' ? null : Number(editBuyingPrice);
+
+    if (!name) {
+      setError('Please enter an item name.');
+      return;
+    }
+
+    if (
+      !Number.isFinite(minimum) ||
+      minimum < 0 ||
+      (buying !== null && (!Number.isFinite(buying) || buying < 0))
+    ) {
+      setError('Minimum quantity and buying price must be zero or greater.');
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const { data: existingItems, error: lookupError } = await supabase
+        .from('stock_items')
+        .select('id, item_name')
+        .eq('is_active', true);
+
+      if (lookupError) {
+        throw new Error(`Unable to check item names: ${lookupError.message}`);
+      }
+
+      const duplicate = (existingItems ?? []).some(
+        (item) =>
+          item.id !== editingItemId &&
+          item.item_name.trim().toLocaleLowerCase() === name.toLocaleLowerCase()
+      );
+
+      if (duplicate) {
+        throw new Error('Another active stock item already has this name.');
+      }
+
+      const { error: updateError } = await supabase
+        .from('stock_items')
+        .update({
+          item_name: name,
+          category: editCategory.trim() || null,
+          minimum_quantity: minimum,
+          buying_price: buying,
+        })
+        .eq('id', editingItemId);
+
+      if (updateError) {
+        throw new Error(`Unable to update stock item: ${updateError.message}`);
+      }
+
+      cancelEditing();
+      setSuccess('Stock item details updated successfully.');
       await loadStock();
     } catch (err) {
       setError(
@@ -415,6 +518,17 @@ export default function Stock({ selectedDate }: Props) {
               />
             </div>
             <div className="stock-field">
+              <label>Buying Price per Unit (Optional)</label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={buyingPrice}
+                onChange={(event) => setBuyingPrice(event.target.value)}
+                placeholder="Enter buying price in KES"
+              />
+            </div>
+            <div className="stock-field">
               <label>Minimum Quantity *</label>
               <input
                 type="number"
@@ -533,6 +647,67 @@ export default function Stock({ selectedDate }: Props) {
           </button>
         </div>
 
+        {editingItemId && (
+          <form className="stock-edit-form" onSubmit={handleUpdateItem}>
+            <h4>Edit Stock Item</h4>
+            <div className="stock-form-grid">
+              <div className="stock-field">
+                <label>Item Name *</label>
+                <input
+                  value={editItemName}
+                  onChange={(event) => setEditItemName(event.target.value)}
+                  required
+                />
+              </div>
+              <div className="stock-field">
+                <label>Category (Optional)</label>
+                <input
+                  value={editCategory}
+                  onChange={(event) => setEditCategory(event.target.value)}
+                />
+              </div>
+              <div className="stock-field">
+                <label>Minimum Quantity *</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.001"
+                  value={editMinimumQuantity}
+                  onChange={(event) => setEditMinimumQuantity(event.target.value)}
+                  required
+                />
+              </div>
+              <div className="stock-field">
+                <label>Buying Price per Unit (Optional)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={editBuyingPrice}
+                  onChange={(event) => setEditBuyingPrice(event.target.value)}
+                  placeholder="Enter buying price in KES"
+                />
+              </div>
+            </div>
+            <p className="stock-edit-note">
+              The item's unit, current quantity and stock movement history will not be changed.
+            </p>
+            <div className="stock-edit-actions">
+              <button className="stock-save-button" type="submit" disabled={saving}>
+                {saving ? 'Saving...' : 'Save Changes'}
+              </button>
+              <button
+                type="button"
+                className="stock-cancel-button"
+                onClick={cancelEditing}
+                disabled={saving}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+
         {fetching ? (
           <p className="stock-empty">Loading stock...</p>
         ) : items.length === 0 ? (
@@ -547,6 +722,7 @@ export default function Stock({ selectedDate }: Props) {
                   <th>Available</th>
                   <th>Minimum</th>
                   <th>Status</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -568,6 +744,16 @@ export default function Stock({ selectedDate }: Props) {
                         <span className={`stock-status ${isLow ? 'low' : 'normal'}`}>
                           {isLow ? 'Low Stock' : 'In Stock'}
                         </span>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="stock-edit-button"
+                          onClick={() => startEditing(item)}
+                          disabled={saving}
+                        >
+                          Edit
+                        </button>
                       </td>
                     </tr>
                   );

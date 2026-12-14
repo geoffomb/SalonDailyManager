@@ -1,0 +1,364 @@
+.stock-profit-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.stock-profit-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.stock-profit-eyebrow {
+  color: #a17d45;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.stock-profit-heading h1 {
+  margin: 6px 0;
+  color: #352635;
+  font-family: Georgia, serif;
+  font-size: 30px;
+}
+
+.stock-profit-heading p,
+.stock-profit-table-heading p {
+  margin: 0;
+  color: #8a8088;
+  font-size: 13px;
+}
+
+.stock-profit-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border: 1px solid #e8e0dc;
+  border-radius: 9px;
+  background: #fff;
+  color: #493347;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stock-profit-refresh:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.stock-profit-spinning {
+  animation: stock-profit-spin 1s linear infinite;
+}
+
+@keyframes stock-profit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.stock-profit-filter-card,
+.stock-profit-table-card {
+  padding: 22px;
+  border: 1px solid #eee9e6;
+  border-radius: 13px;
+  background: #fff;
+}
+
+.stock-profit-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-bottom: 20px;
+}
+
+.stock-profit-presets button {
+  padding: 9px 15px;
+  border: 1px solid #e8e0dc;
+  border-radius: 8px;
+  background: #fff;
+  color: #665b65;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stock-profit-presets button.active {
+  border-color: #493347;
+  background: #493347;
+  color: #fff;
+}
+
+.stock-profit-date-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  max-width: 600px;
+}
+
+.stock-profit-date-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #665b65;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.stock-profit-date-fields input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid #e8e0dc;
+  border-radius: 8px;
+  background: #fff;
+  color: #352635;
+  font: inherit;
+}
+
+.stock-profit-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.stock-profit-metric {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #eee9e6;
+  border-radius: 13px;
+  background: #fff;
+}
+
+.stock-profit-metric-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: #766b75;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.stock-profit-metric-label svg {
+  flex-shrink: 0;
+  color: #a17d45;
+}
+
+.stock-profit-metric > strong {
+  display: block;
+  color: #352635;
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+
+.stock-profit-metric > small {
+  display: block;
+  margin-top: 8px;
+  color: #958b93;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.stock-profit-highlight {
+  border-color: #493347;
+  background: #493347;
+}
+
+.stock-profit-highlight .stock-profit-metric-label,
+.stock-profit-highlight .stock-profit-metric-label svg {
+  color: #e4c98e;
+}
+
+.stock-profit-highlight > strong {
+  color: #fff;
+}
+
+.stock-profit-highlight > small {
+  color: #e1d5df;
+}
+
+.stock-profit-warning,
+.stock-profit-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px 17px;
+  border: 1px solid #ead8b9;
+  border-radius: 10px;
+  background: #fffaf0;
+  color: #765b2e;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.stock-profit-warning > svg,
+.stock-profit-error > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.stock-profit-warning strong {
+  display: block;
+  margin-bottom: 3px;
+}
+
+.stock-profit-warning p {
+  margin: 0;
+}
+
+.stock-profit-error {
+  border-color: #edcaca;
+  background: #fff5f5;
+  color: #9b4545;
+}
+
+.stock-profit-table-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 18px;
+}
+
+.stock-profit-table-heading h2 {
+  margin: 0 0 6px;
+  color: #352635;
+  font-family: Georgia, serif;
+  font-size: 20px;
+}
+
+.stock-profit-table-heading > span {
+  flex-shrink: 0;
+  color: #8a8088;
+  font-size: 12px;
+}
+
+.stock-profit-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.stock-profit-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.stock-profit-table th {
+  padding: 13px 12px;
+  border-bottom: 1px solid #eee9e6;
+  background: #faf8f7;
+  color: #766b75;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.stock-profit-table td {
+  padding: 15px 12px;
+  border-bottom: 1px solid #f0ece9;
+  color: #514650;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.stock-profit-table td strong {
+  color: #352635;
+}
+
+.stock-profit-status-recorded,
+.stock-profit-status-missing {
+  display: inline-block;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.stock-profit-status-recorded {
+  background: #edf6ef;
+  color: #39734a;
+}
+
+.stock-profit-status-missing {
+  background: #fff2df;
+  color: #956324;
+}
+
+.stock-profit-empty {
+  padding: 35px 15px;
+  color: #8a8088;
+  font-size: 13px;
+  text-align: center;
+}
+
+.stock-profit-note {
+  margin: 0;
+  color: #8a8088;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+@media (max-width: 1050px) {
+  .stock-profit-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .stock-profit-heading {
+    align-items: flex-start;
+  }
+
+  .stock-profit-heading h1 {
+    font-size: 25px;
+  }
+
+  .stock-profit-refresh {
+    padding: 10px;
+  }
+
+  .stock-profit-refresh span {
+    display: none;
+  }
+
+  .stock-profit-filter-card,
+  .stock-profit-table-card {
+    padding: 17px;
+  }
+
+  .stock-profit-date-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .stock-profit-metrics {
+    gap: 10px;
+  }
+
+  .stock-profit-metric {
+    padding: 14px;
+  }
+
+  .stock-profit-metric > strong {
+    font-size: 16px;
+  }
+
+  .stock-profit-metric-label {
+    align-items: flex-start;
+    font-size: 11px;
+  }
+
+  .stock-profit-table-heading {
+    align-items: flex-start;
+  }
+
+  .stock-profit-table {
+    min-width: 760px;
+  }
+}
