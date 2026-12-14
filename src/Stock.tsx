@@ -1,3 +1,4 @@
+
 import { useEffect, useState, type FormEvent } from 'react';
 import { Package, Plus, RefreshCw, AlertTriangle } from 'lucide-react';
 import { supabase } from './lib/supabase';
@@ -106,8 +107,10 @@ export default function Stock({ selectedDate }: Props) {
       const currentQuantity = itemMovements.reduce((balance, movement) => {
         const amount = Number(movement.quantity);
 
-        if (movement.movement_type === 'received' ||
-            movement.movement_type === 'adjustment_in') {
+        if (
+          movement.movement_type === 'received' ||
+          movement.movement_type === 'adjustment_in'
+        ) {
           return balance + amount;
         }
 
@@ -140,49 +143,120 @@ export default function Stock({ selectedDate }: Props) {
     setError('');
     setSuccess('');
 
-    const opening = Number(openingQuantity);
+    const name = itemName.trim();
+    const enteredQuantity = Number(openingQuantity);
     const minimum = Number(minimumQuantity);
+    const enteredUnit = unit.trim() || 'piece';
 
-    if (!itemName.trim()) {
+    if (!name) {
       setError('Please enter an item name.');
       return;
     }
 
-    if (!Number.isFinite(opening) || opening < 0 ||
-        !Number.isFinite(minimum) || minimum < 0) {
+    if (
+      !Number.isFinite(enteredQuantity) ||
+      enteredQuantity < 0 ||
+      !Number.isFinite(minimum) ||
+      minimum < 0
+    ) {
       setError('Quantities must be zero or greater.');
       return;
     }
 
     setSaving(true);
 
-    const { data, error: insertError } = await supabase
-      .from('stock_items')
-      .insert({
-        item_name: itemName.trim(),
-        category: category.trim() || null,
-        unit: unit.trim() || 'piece',
-        opening_quantity: opening,
-        minimum_quantity: minimum,
-      })
-      .select('id')
-      .single();
+    try {
+      // Find existing active products before creating a new record.
+      const { data: existingItems, error: lookupError } = await supabase
+        .from('stock_items')
+        .select('id, item_name, unit')
+        .eq('is_active', true);
 
-    if (insertError) {
-      setError(`Unable to create stock item: ${insertError.message}`);
-    } else {
-      setSuccess('Stock item created successfully.');
+      if (lookupError) {
+        throw new Error(`Unable to check existing stock: ${lookupError.message}`);
+      }
+
+      const matches = (existingItems ?? []).filter(
+        (item) =>
+          item.item_name.trim().toLocaleLowerCase() ===
+          name.toLocaleLowerCase()
+      );
+
+      if (matches.length > 1) {
+        throw new Error(
+          'More than one active record exists for this product. Please resolve the duplicates first.'
+        );
+      }
+
+      if (matches.length === 1) {
+        const existing = matches[0];
+
+        if (
+          existing.unit.trim().toLocaleLowerCase() !==
+          enteredUnit.toLocaleLowerCase()
+        ) {
+          throw new Error(
+            `This product is already recorded in ${existing.unit}. Please use the same unit.`
+          );
+        }
+
+        if (enteredQuantity <= 0) {
+          throw new Error('Enter a quantity greater than zero to restock this item.');
+        }
+
+        const { error: movementError } = await supabase
+          .from('stock_movements')
+          .insert({
+            stock_item_id: existing.id,
+            movement_date: selectedDate,
+            movement_type: 'received',
+            quantity: enteredQuantity,
+            notes: 'Additional stock received',
+          });
+
+        if (movementError) {
+          throw new Error(`Unable to record additional stock: ${movementError.message}`);
+        }
+
+        setSuccess(
+          `Added ${quantity(enteredQuantity)} ${existing.unit} to existing stock for ${existing.item_name}.`
+        );
+        setSelectedItemId(existing.id);
+      } else {
+        const { data, error: insertError } = await supabase
+          .from('stock_items')
+          .insert({
+            item_name: name,
+            category: category.trim() || null,
+            unit: enteredUnit,
+            opening_quantity: enteredQuantity,
+            minimum_quantity: minimum,
+          })
+          .select('id')
+          .single();
+
+        if (insertError) {
+          throw new Error(`Unable to create stock item: ${insertError.message}`);
+        }
+
+        setSuccess('New stock item created successfully.');
+        setSelectedItemId(data.id);
+      }
+
       setItemName('');
       setCategory('');
       setUnit('piece');
       setOpeningQuantity('0');
       setMinimumQuantity('0');
-      setSelectedItemId(data.id);
-      await loadStock();
-      setSelectedItemId(data.id);
-    }
 
-    setSaving(false);
+      await loadStock();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'An unexpected error occurred.'
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleAddMovement(event: FormEvent<HTMLFormElement>) {
@@ -295,8 +369,8 @@ export default function Stock({ selectedDate }: Props) {
       <div className="stock-card">
         <div className="stock-card-heading">
           <div>
-            <h3>Add Stock Item</h3>
-            <p>Set the starting quantity and minimum stock level.</p>
+            <h3>Add or Restock Item</h3>
+            <p>Existing items receive additional stock; new items are created once.</p>
           </div>
           <Plus size={21} />
         </div>
@@ -330,7 +404,7 @@ export default function Stock({ selectedDate }: Props) {
               />
             </div>
             <div className="stock-field">
-              <label>Opening Quantity *</label>
+              <label>Quantity to Add *</label>
               <input
                 type="number"
                 min="0"
@@ -353,7 +427,7 @@ export default function Stock({ selectedDate }: Props) {
             </div>
           </div>
           <button className="stock-save-button" type="submit" disabled={saving}>
-            {saving ? 'Saving...' : 'Add Stock Item'}
+            {saving ? 'Saving...' : 'Add Stock / Restock'}
           </button>
         </form>
       </div>
