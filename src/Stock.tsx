@@ -1,5 +1,5 @@
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Package, Plus, RefreshCw, AlertTriangle } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import './Stock.css';
@@ -24,8 +24,16 @@ type StockMovement = {
   notes: string | null;
 };
 
+type StockBaseline = {
+  stock_item_id: string;
+  baseline_date: string;
+  baseline_quantity: number | string;
+  baseline_unit_cost: number | string;
+};
+
 type StockBalance = StockItem & {
   current_quantity: number;
+  baseline_date: string;
 };
 
 type Props = {
@@ -34,7 +42,6 @@ type Props = {
 
 const movementTypes = [
   { value: 'received', label: 'Stock Received' },
-  { value: 'sold', label: 'Stock Sold' },
   { value: 'adjustment_in', label: 'Adjustment In' },
   { value: 'adjustment_out', label: 'Adjustment Out' },
 ] as const;
@@ -53,6 +60,8 @@ function money(value: number) {
 }
 
 export default function Stock({ selectedDate }: Props) {
+  const pendingAddKey = useRef<{ signature: string; key: string } | null>(null);
+  const pendingMovementKey = useRef<{ signature: string; key: string } | null>(null);
   const [items, setItems] = useState<StockBalance[]>([]);
   const [movements, setMovements] = useState<StockMovement[]>([]);
   const [itemName, setItemName] = useState('');
@@ -65,11 +74,11 @@ export default function Stock({ selectedDate }: Props) {
   const [editItemName, setEditItemName] = useState('');
   const [editCategory, setEditCategory] = useState('');
   const [editMinimumQuantity, setEditMinimumQuantity] = useState('0');
-  const [editBuyingPrice, setEditBuyingPrice] = useState('');
   const [selectedItemId, setSelectedItemId] = useState('');
   const [movementType, setMovementType] =
     useState<StockMovement['movement_type']>('received');
   const [movementQuantity, setMovementQuantity] = useState('');
+  const [movementUnitCost, setMovementUnitCost] = useState('');
   const [notes, setNotes] = useState('');
   const [fetching, setFetching] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -87,6 +96,8 @@ export default function Stock({ selectedDate }: Props) {
       .order('item_name', { ascending: true });
 
     if (itemError) {
+      setItems([]);
+      setMovements([]);
       setError(`Unable to load stock items: ${itemError.message}`);
       setFetching(false);
       return;
@@ -94,49 +105,107 @@ export default function Stock({ selectedDate }: Props) {
 
     const itemRows = (itemData ?? []) as StockItem[];
     const itemIds = itemRows.map((item) => item.id);
-    let movementRows: StockMovement[] = [];
 
-    if (itemIds.length > 0) {
-      const { data: movementData, error: movementError } = await supabase
-        .from('stock_movements')
-        .select('id, stock_item_id, movement_date, movement_type, quantity, notes')
-        .in('stock_item_id', itemIds)
-        .lte('movement_date', selectedDate)
-        .order('movement_date', { ascending: false });
-
-      if (movementError) {
-        setError(`Unable to load stock movements: ${movementError.message}`);
-        setFetching(false);
-        return;
-      }
-
-      movementRows = (movementData ?? []) as StockMovement[];
+    if (itemIds.length === 0) {
+      setItems([]);
+      setMovements([]);
+      setSelectedItemId('');
+      setFetching(false);
+      return;
     }
 
+    const { data: baselineData, error: baselineError } = await supabase
+      .from('stock_cost_baselines')
+      .select('stock_item_id, baseline_date, baseline_quantity, baseline_unit_cost')
+      .in('stock_item_id', itemIds);
+
+    if (baselineError) {
+      setItems([]);
+      setMovements([]);
+      setError(`Unable to load stock cost baselines: ${baselineError.message}. The Stage 1 migration and baseline read permission must be applied before using this stock screen.`);
+      setFetching(false);
+      return;
+    }
+
+    const baselineRows = (baselineData ?? []) as StockBaseline[];
+    const baselinesByItem = new Map(
+      baselineRows.map((baseline) => [baseline.stock_item_id, baseline])
+    );
+
+    const missingBaseline = itemRows.find(
+      (item) => !baselinesByItem.has(item.id)
+    );
+
+    if (missingBaseline) {
+      setItems([]);
+      setMovements([]);
+      setError(`Stock baseline is missing for ${missingBaseline.item_name}. Please resolve the baseline before using stock balances.`);
+      setFetching(false);
+      return;
+    }
+
+    const earlierThanBaseline = itemRows.find((item) => {
+      const baseline = baselinesByItem.get(item.id);
+      return baseline && selectedDate < baseline.baseline_date;
+    });
+
+    if (earlierThanBaseline) {
+      const baseline = baselinesByItem.get(earlierThanBaseline.id);
+      setItems([]);
+      setMovements([]);
+      setError(`The stock baseline for ${earlierThanBaseline.item_name} starts on ${baseline?.baseline_date}. Select that date or a later date to view valid stock balances.`);
+      setFetching(false);
+      return;
+    }
+
+    const { data: movementData, error: movementError } = await supabase
+      .from('stock_movements')
+      .select('id, stock_item_id, movement_date, movement_type, quantity, notes')
+      .in('stock_item_id', itemIds)
+      .lte('movement_date', selectedDate)
+      .order('movement_date', { ascending: false });
+
+    if (movementError) {
+      setItems([]);
+      setMovements([]);
+      setError(`Unable to load stock movements: ${movementError.message}`);
+      setFetching(false);
+      return;
+    }
+
+    const movementRows = (movementData ?? []) as StockMovement[];
+    const validMovements = movementRows.filter((movement) => {
+      const baseline = baselinesByItem.get(movement.stock_item_id);
+      return baseline && movement.movement_date >= baseline.baseline_date;
+    });
+
     const balances = itemRows.map((item) => {
-      const itemMovements = movementRows.filter(
+      const baseline = baselinesByItem.get(item.id)!;
+      const itemMovements = validMovements.filter(
         (movement) => movement.stock_item_id === item.id
       );
 
       const currentQuantity = itemMovements.reduce((balance, movement) => {
         const amount = Number(movement.quantity);
-
         if (
           movement.movement_type === 'received' ||
           movement.movement_type === 'adjustment_in'
         ) {
           return balance + amount;
         }
-
         return balance - amount;
-      }, Number(item.opening_quantity));
+      }, Number(baseline.baseline_quantity));
 
-      return { ...item, current_quantity: currentQuantity };
+      return {
+        ...item,
+        current_quantity: currentQuantity,
+        baseline_date: baseline.baseline_date,
+      };
     });
 
     setItems(balances);
     setMovements(
-      movementRows.filter((movement) => movement.movement_date === selectedDate)
+      validMovements.filter((movement) => movement.movement_date === selectedDate)
     );
 
     if (!selectedItemId || !itemIds.includes(selectedItemId)) {
@@ -170,20 +239,20 @@ export default function Stock({ selectedDate }: Props) {
 
     if (
       !Number.isFinite(enteredQuantity) ||
-      enteredQuantity < 0 ||
+      enteredQuantity <= 0 ||
       !Number.isFinite(minimum) ||
       minimum < 0 ||
-      (enteredBuyingPrice !== null &&
-        (!Number.isFinite(enteredBuyingPrice) || enteredBuyingPrice < 0))
+      enteredBuyingPrice === null ||
+      !Number.isFinite(enteredBuyingPrice) ||
+      enteredBuyingPrice < 0
     ) {
-      setError('Quantities and buying price must be zero or greater.');
+      setError('Enter a quantity greater than zero, a valid minimum quantity, and a purchase cost per unit of zero or greater.');
       return;
     }
 
     setSaving(true);
 
     try {
-      // Find existing active products before creating a new record.
       const { data: existingItems, error: lookupError } = await supabase
         .from('stock_items')
         .select('id, item_name, unit')
@@ -195,14 +264,60 @@ export default function Stock({ selectedDate }: Props) {
 
       const matches = (existingItems ?? []).filter(
         (item) =>
-          item.item_name.trim().toLocaleLowerCase() ===
-          name.toLocaleLowerCase()
+          item.item_name.trim().toLocaleLowerCase() === name.toLocaleLowerCase()
       );
 
       if (matches.length > 1) {
         throw new Error(
           'More than one active record exists for this product. Please resolve the duplicates first.'
         );
+      }
+
+      const createSignature = JSON.stringify({
+        action: 'create',
+        name,
+        category: category.trim() || null,
+        unit: enteredUnit,
+        minimum,
+        quantity: enteredQuantity,
+        unitCost: enteredBuyingPrice,
+        date: selectedDate,
+        notes: 'Initial stock received',
+      });
+
+      // If an earlier creation may have succeeded without its response
+      // reaching the browser, retry that same creation with its original key.
+      if (pendingAddKey.current?.signature === createSignature) {
+        const { data: retriedItemId, error: retryError } = await supabase.rpc(
+          'create_stock_item_with_initial_stock',
+          {
+            p_item_name: name,
+            p_category: category.trim() || null,
+            p_unit: enteredUnit,
+            p_minimum_quantity: minimum,
+            p_initial_quantity: enteredQuantity,
+            p_initial_unit_cost: enteredBuyingPrice,
+            p_idempotency_key: pendingAddKey.current.key,
+            p_initial_date: selectedDate,
+            p_notes: 'Initial stock received',
+          }
+        );
+
+        if (retryError) {
+          throw new Error(`Unable to retry stock item creation: ${retryError.message}`);
+        }
+
+        pendingAddKey.current = null;
+        setSuccess('New stock item and its initial costed receipt were created successfully.');
+        setSelectedItemId(retriedItemId);
+        setItemName('');
+        setCategory('');
+        setUnit('piece');
+        setOpeningQuantity('0');
+        setMinimumQuantity('0');
+        setBuyingPrice('');
+        await loadStock();
+        return;
       }
 
       if (matches.length === 1) {
@@ -217,48 +332,71 @@ export default function Stock({ selectedDate }: Props) {
           );
         }
 
-        if (enteredQuantity <= 0) {
-          throw new Error('Enter a quantity greater than zero to restock this item.');
+        const signature = JSON.stringify({
+          action: 'receive',
+          stockItemId: existing.id,
+          quantity: enteredQuantity,
+          unitCost: enteredBuyingPrice,
+          date: selectedDate,
+          notes: 'Additional stock received',
+        });
+
+        if (!pendingAddKey.current || pendingAddKey.current.signature !== signature) {
+          pendingAddKey.current = {
+            signature,
+            key: crypto.randomUUID(),
+          };
         }
 
-        const { error: movementError } = await supabase
-          .from('stock_movements')
-          .insert({
-            stock_item_id: existing.id,
-            movement_date: selectedDate,
-            movement_type: 'received',
-            quantity: enteredQuantity,
-            notes: 'Additional stock received',
-          });
+        const { error: receiptError } = await supabase.rpc('receive_product_stock', {
+          p_stock_item_id: existing.id,
+          p_quantity: enteredQuantity,
+          p_unit_cost: enteredBuyingPrice,
+          p_idempotency_key: pendingAddKey.current.key,
+          p_movement_date: selectedDate,
+          p_notes: 'Additional stock received',
+        });
 
-        if (movementError) {
-          throw new Error(`Unable to record additional stock: ${movementError.message}`);
+        if (receiptError) {
+          throw new Error(`Unable to record additional stock: ${receiptError.message}`);
         }
 
+        pendingAddKey.current = null;
         setSuccess(
           `Added ${quantity(enteredQuantity)} ${existing.unit} to existing stock for ${existing.item_name}.`
         );
         setSelectedItemId(existing.id);
       } else {
-        const { data, error: insertError } = await supabase
-          .from('stock_items')
-          .insert({
-            item_name: name,
-            category: category.trim() || null,
-            unit: enteredUnit,
-            opening_quantity: enteredQuantity,
-            minimum_quantity: minimum,
-            buying_price: enteredBuyingPrice,
-          })
-          .select('id')
-          .single();
 
-        if (insertError) {
-          throw new Error(`Unable to create stock item: ${insertError.message}`);
+        if (!pendingAddKey.current || pendingAddKey.current.signature !== createSignature) {
+          pendingAddKey.current = {
+            signature: createSignature,
+            key: crypto.randomUUID(),
+          };
         }
 
-        setSuccess('New stock item created successfully.');
-        setSelectedItemId(data.id);
+        const { data: newItemId, error: createError } = await supabase.rpc(
+          'create_stock_item_with_initial_stock',
+          {
+            p_item_name: name,
+            p_category: category.trim() || null,
+            p_unit: enteredUnit,
+            p_minimum_quantity: minimum,
+            p_initial_quantity: enteredQuantity,
+            p_initial_unit_cost: enteredBuyingPrice,
+            p_idempotency_key: pendingAddKey.current.key,
+            p_initial_date: selectedDate,
+            p_notes: 'Initial stock received',
+          }
+        );
+
+        if (createError) {
+          throw new Error(`Unable to create stock item and initial receipt: ${createError.message}`);
+        }
+
+        pendingAddKey.current = null;
+        setSuccess('New stock item and its initial costed receipt were created successfully.');
+        setSelectedItemId(newItemId);
       }
 
       setItemName('');
@@ -283,9 +421,6 @@ export default function Stock({ selectedDate }: Props) {
     setEditItemName(item.item_name);
     setEditCategory(item.category ?? '');
     setEditMinimumQuantity(String(item.minimum_quantity));
-    setEditBuyingPrice(
-      item.buying_price === null ? '' : String(item.buying_price)
-    );
     setError('');
     setSuccess('');
   }
@@ -295,7 +430,6 @@ export default function Stock({ selectedDate }: Props) {
     setEditItemName('');
     setEditCategory('');
     setEditMinimumQuantity('0');
-    setEditBuyingPrice('');
   }
 
   async function handleUpdateItem(event: FormEvent<HTMLFormElement>) {
@@ -305,19 +439,14 @@ export default function Stock({ selectedDate }: Props) {
 
     const name = editItemName.trim();
     const minimum = Number(editMinimumQuantity);
-    const buying = editBuyingPrice.trim() === '' ? null : Number(editBuyingPrice);
 
     if (!name) {
       setError('Please enter an item name.');
       return;
     }
 
-    if (
-      !Number.isFinite(minimum) ||
-      minimum < 0 ||
-      (buying !== null && (!Number.isFinite(buying) || buying < 0))
-    ) {
-      setError('Minimum quantity and buying price must be zero or greater.');
+    if (!Number.isFinite(minimum) || minimum < 0) {
+      setError('Minimum quantity must be zero or greater.');
       return;
     }
 
@@ -349,7 +478,6 @@ export default function Stock({ selectedDate }: Props) {
           item_name: name,
           category: editCategory.trim() || null,
           minimum_quantity: minimum,
-          buying_price: buying,
         })
         .eq('id', editingItemId);
 
@@ -375,6 +503,9 @@ export default function Stock({ selectedDate }: Props) {
     setSuccess('');
 
     const amount = Number(movementQuantity);
+    const enteredUnitCost =
+      movementUnitCost.trim() === '' ? null : Number(movementUnitCost);
+    const movementNotes = notes.trim() || null;
 
     if (!selectedItemId) {
       setError('Please create or select a stock item first.');
@@ -386,43 +517,119 @@ export default function Stock({ selectedDate }: Props) {
       return;
     }
 
+    if (
+      movementType === 'received' &&
+      (enteredUnitCost === null ||
+        !Number.isFinite(enteredUnitCost) ||
+        enteredUnitCost < 0)
+    ) {
+      setError('Enter a valid purchase cost per unit of zero or greater for stock received.');
+      return;
+    }
+
+    if (
+      movementType !== 'received' &&
+      movementType !== 'adjustment_in' &&
+      movementType !== 'adjustment_out'
+    ) {
+      setError('This movement type is not available. Record product sales through Product Sales.');
+      return;
+    }
+
     const selectedItem = items.find((item) => item.id === selectedItemId);
 
     if (
+      movementType === 'adjustment_out' &&
       selectedItem &&
-      (movementType === 'sold' || movementType === 'adjustment_out') &&
       amount > selectedItem.current_quantity
     ) {
       setError('This quantity is greater than the available stock.');
       return;
     }
 
+    const signature = JSON.stringify({
+      type: movementType,
+      stockItemId: selectedItemId,
+      quantity: amount,
+      unitCost: movementType === 'received' ? enteredUnitCost : null,
+      date: selectedDate,
+      notes: movementNotes,
+    });
+
+    if (
+      !pendingMovementKey.current ||
+      pendingMovementKey.current.signature !== signature
+    ) {
+      pendingMovementKey.current = {
+        signature,
+        key: crypto.randomUUID(),
+      };
+    }
+
     setSaving(true);
 
-    const { error: insertError } = await supabase
-      .from('stock_movements')
-      .insert({
-        stock_item_id: selectedItemId,
-        movement_date: selectedDate,
-        movement_type: movementType,
-        quantity: amount,
-        notes: notes.trim() || null,
-      });
+    try {
+      let rpcName:
+        | 'receive_product_stock'
+        | 'adjust_product_stock_in'
+        | 'adjust_product_stock_out';
 
-    if (insertError) {
-      setError(`Unable to record stock movement: ${insertError.message}`);
-    } else {
+      let rpcArgs: Record<string, string | number | null>;
+
+      if (movementType === 'received') {
+        rpcName = 'receive_product_stock';
+        rpcArgs = {
+          p_stock_item_id: selectedItemId,
+          p_quantity: amount,
+          p_unit_cost: enteredUnitCost,
+          p_idempotency_key: pendingMovementKey.current.key,
+          p_movement_date: selectedDate,
+          p_notes: movementNotes,
+        };
+      } else if (movementType === 'adjustment_in') {
+        rpcName = 'adjust_product_stock_in';
+        rpcArgs = {
+          p_stock_item_id: selectedItemId,
+          p_quantity: amount,
+          p_idempotency_key: pendingMovementKey.current.key,
+          p_movement_date: selectedDate,
+          p_notes: movementNotes,
+        };
+      } else {
+        rpcName = 'adjust_product_stock_out';
+        rpcArgs = {
+          p_stock_item_id: selectedItemId,
+          p_quantity: amount,
+          p_idempotency_key: pendingMovementKey.current.key,
+          p_movement_date: selectedDate,
+          p_notes: movementNotes,
+        };
+      }
+
+      const { error: movementError } = await supabase.rpc(rpcName, rpcArgs);
+
+      if (movementError) {
+        throw new Error(`Unable to record stock movement: ${movementError.message}`);
+      }
+
+      pendingMovementKey.current = null;
+
       const label = movementTypes.find(
         (type) => type.value === movementType
       )?.label;
 
       setSuccess(`${label} recorded successfully.`);
       setMovementQuantity('');
+      setMovementUnitCost('');
       setNotes('');
       await loadStock();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'An unexpected error occurred.'
+      );
+    } finally {
+      setSaving(false);
     }
-
-    setSaving(false);
   }
 
   const totalItems = items.length;
@@ -525,7 +732,7 @@ export default function Stock({ selectedDate }: Props) {
               <label>Quantity to Add *</label>
               <input
                 type="number"
-                min="0"
+                min="0.001"
                 step="0.001"
                 value={openingQuantity}
                 onChange={(event) => setOpeningQuantity(event.target.value)}
@@ -533,14 +740,15 @@ export default function Stock({ selectedDate }: Props) {
               />
             </div>
             <div className="stock-field">
-              <label>Buying Price per Unit (Optional)</label>
+              <label>Purchase Cost per Unit (KES) *</label>
               <input
                 type="number"
                 min="0"
                 step="0.01"
                 value={buyingPrice}
                 onChange={(event) => setBuyingPrice(event.target.value)}
-                placeholder="Enter buying price in KES"
+                placeholder="Enter purchase cost per unit"
+                required
               />
             </div>
             <div className="stock-field">
@@ -565,7 +773,7 @@ export default function Stock({ selectedDate }: Props) {
         <div className="stock-card-heading">
           <div>
             <h3>Record Stock Movement</h3>
-            <p>Record received, sold or adjusted quantities for {selectedDate}.</p>
+            <p>Record stock receipts and adjustments for {selectedDate}. Product sales are recorded through Product Sales.</p>
           </div>
           <Plus size={21} />
         </div>
@@ -616,6 +824,20 @@ export default function Stock({ selectedDate }: Props) {
                   required
                 />
               </div>
+              {movementType === 'received' && (
+                <div className="stock-field">
+                  <label>Purchase Cost per Unit (KES) *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={movementUnitCost}
+                    onChange={(event) => setMovementUnitCost(event.target.value)}
+                    placeholder="Enter purchase cost per unit"
+                    required
+                  />
+                </div>
+              )}
               <div className="stock-field stock-full-width">
                 <label>Notes (Optional)</label>
                 <input
@@ -692,17 +914,6 @@ export default function Stock({ selectedDate }: Props) {
                   required
                 />
               </div>
-              <div className="stock-field">
-                <label>Buying Price per Unit (Optional)</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={editBuyingPrice}
-                  onChange={(event) => setEditBuyingPrice(event.target.value)}
-                  placeholder="Enter buying price in KES"
-                />
-              </div>
             </div>
             <p className="stock-edit-note">
               The item's unit, current quantity and stock movement history will not be changed.
@@ -735,7 +946,7 @@ export default function Stock({ selectedDate }: Props) {
                   <th>Item</th>
                   <th>Category</th>
                   <th>Available</th>
-                  <th>Buying Price</th>
+                  <th>Average Unit Cost</th>
                   <th>Stock Value</th>
                   <th>Minimum</th>
                   <th>Status</th>
@@ -832,7 +1043,7 @@ export default function Stock({ selectedDate }: Props) {
 
         <p className="stock-footnote">
           Saved stock movements are displayed without edit or delete controls.
-          Product sales are not automatically deducted from stock.
+          Product sales recorded through Product Sales automatically update stock quantities.
         </p>
       </div>
     </div>

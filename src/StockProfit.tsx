@@ -7,7 +7,17 @@ type Props = {
   selectedDate: string;
 };
 
-type SaleRow = {
+type CostedProductSaleRow = {
+  sale_id: string;
+  transaction_date: string;
+  item_name: string;
+  quantity: number | string;
+  net_sales: number | string;
+  net_cost: number | string;
+  net_profit: number | string;
+};
+
+type HistoricalProductSaleRow = {
   id: string;
   transaction_date: string;
   item_name: string;
@@ -15,14 +25,9 @@ type SaleRow = {
   total_amount: number | string;
 };
 
-type CostSnapshot = {
-  sale_id: string;
-  buying_price: number | string;
-  selling_price: number | string;
-  quantity: number | string;
-  total_sales: number | string;
-  total_cost: number | string;
-  profit: number | string;
+type ServiceSaleRow = {
+  id: string;
+  total_amount: number | string;
 };
 
 type ProductSummary = {
@@ -70,23 +75,22 @@ function getRange(preset: Preset, anchor: string) {
   };
 }
 
-async function fetchAllSales(startDate: string, endDate: string) {
-  const allRows: SaleRow[] = [];
+async function fetchAllCostedProductSales(startDate: string, endDate: string) {
+  const allRows: CostedProductSaleRow[] = [];
   const pageSize = 1000;
 
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await supabase
-      .from('sales')
-      .select('id, transaction_date, item_name, quantity, total_amount')
-      .eq('sale_type', 'product')
+      .from('product_sale_profit')
+      .select('sale_id, transaction_date, item_name, quantity, net_sales, net_cost, net_profit')
       .gte('transaction_date', startDate)
       .lte('transaction_date', endDate)
-      .order('created_at', { ascending: true })
+      .order('transaction_date', { ascending: true })
       .range(from, from + pageSize - 1);
 
     if (error) throw new Error(error.message);
 
-    const rows = (data || []) as SaleRow[];
+    const rows = (data || []) as CostedProductSaleRow[];
     allRows.push(...rows);
 
     if (rows.length < pageSize) break;
@@ -95,24 +99,56 @@ async function fetchAllSales(startDate: string, endDate: string) {
   return allRows;
 }
 
-async function fetchCostSnapshots(saleIds: string[]) {
-  const allSnapshots: CostSnapshot[] = [];
-  const batchSize = 500;
+async function fetchAllHistoricalProductSales(startDate: string, endDate: string) {
+  const allRows: HistoricalProductSaleRow[] = [];
+  const pageSize = 1000;
 
-  for (let index = 0; index < saleIds.length; index += batchSize) {
-    const batch = saleIds.slice(index, index + batchSize);
-
+  for (let from = 0; ; from += pageSize) {
     const { data, error } = await supabase
-      .from('sale_cost_snapshots')
-      .select('sale_id, buying_price, selling_price, quantity, total_sales, total_cost, profit')
-      .in('sale_id', batch);
+      .from('sales')
+      .select('id, transaction_date, item_name, quantity, total_amount')
+      .eq('sale_type', 'product')
+      .or('unit_cost.is.null,total_cost.is.null')
+      .is('reversed_sale_id', null)
+      .gte('transaction_date', startDate)
+      .lte('transaction_date', endDate)
+      .order('created_at', { ascending: true })
+      .range(from, from + pageSize - 1);
 
     if (error) throw new Error(error.message);
 
-    allSnapshots.push(...((data || []) as CostSnapshot[]));
+    const rows = (data || []) as HistoricalProductSaleRow[];
+    allRows.push(...rows);
+
+    if (rows.length < pageSize) break;
   }
 
-  return allSnapshots;
+  return allRows;
+}
+
+async function fetchAllServiceSales(startDate: string, endDate: string) {
+  const allRows: ServiceSaleRow[] = [];
+  const pageSize = 1000;
+
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase
+      .from('sales')
+      .select('id, total_amount')
+      .eq('sale_type', 'service')
+      .gte('transaction_date', startDate)
+      .lte('transaction_date', endDate)
+      .order('created_at', { ascending: true })
+      .range(from, from + pageSize - 1);
+
+    if (error) throw new Error(error.message);
+
+    const rows = (data || []) as ServiceSaleRow[];
+    allRows.push(...rows);
+
+    if (rows.length < pageSize) break;
+  }
+
+  return allRows;
 }
 
 export default function StockProfit({ selectedDate }: Props) {
@@ -123,6 +159,7 @@ export default function StockProfit({ selectedDate }: Props) {
   const [totalSales, setTotalSales] = useState(0);
   const [totalCost, setTotalCost] = useState(0);
   const [totalProfit, setTotalProfit] = useState(0);
+  const [serviceProfit, setServiceProfit] = useState(0);
   const [recordedSales, setRecordedSales] = useState(0);
   const [unrecordedSales, setUnrecordedSales] = useState(0);
   const [missingTransactions, setMissingTransactions] = useState(0);
@@ -147,14 +184,11 @@ export default function StockProfit({ selectedDate }: Props) {
         throw new Error('Please select a valid date range.');
       }
 
-      const sales = await fetchAllSales(startDate, endDate);
-      const snapshots = sales.length
-        ? await fetchCostSnapshots(sales.map((sale) => sale.id))
-        : [];
-
-      const snapshotMap = new Map(
-        snapshots.map((snapshot) => [snapshot.sale_id, snapshot])
-      );
+      const [costedSales, historicalSales, serviceSales] = await Promise.all([
+        fetchAllCostedProductSales(startDate, endDate),
+        fetchAllHistoricalProductSales(startDate, endDate),
+        fetchAllServiceSales(startDate, endDate),
+      ]);
 
       const summaryMap = new Map<string, ProductSummary>();
       let salesTotal = 0;
@@ -164,12 +198,17 @@ export default function StockProfit({ selectedDate }: Props) {
       let unrecordedSalesTotal = 0;
       let missingCount = 0;
 
-      for (const sale of sales) {
+      for (const sale of costedSales) {
         const name = sale.item_name || 'Unnamed Product';
         const quantity = Number(sale.quantity) || 0;
-        const amount = Number(sale.total_amount) || 0;
+        const amount = Number(sale.net_sales) || 0;
+        const cost = Number(sale.net_cost) || 0;
+        const profit = Number(sale.net_profit) || 0;
 
         salesTotal += amount;
+        costTotal += cost;
+        profitTotal += profit;
+        recordedSalesTotal += amount;
 
         let summary = summaryMap.get(name);
         if (!summary) {
@@ -187,26 +226,37 @@ export default function StockProfit({ selectedDate }: Props) {
 
         summary.quantity += quantity;
         summary.sales += amount;
+        summary.recordedCost += cost;
+        summary.profit += profit;
+      }
 
-        const snapshot = snapshotMap.get(sale.id);
+      for (const sale of historicalSales) {
+        const name = sale.item_name || 'Unnamed Product';
+        const quantity = Number(sale.quantity) || 0;
+        const amount = Number(sale.total_amount) || 0;
 
-        if (snapshot) {
-          const snapshotSales = Number(snapshot.total_sales) || 0;
-          const snapshotCost = Number(snapshot.total_cost) || 0;
-          const snapshotProfit = Number(snapshot.profit) || 0;
+        salesTotal += amount;
+        unrecordedSalesTotal += amount;
+        missingCount += 1;
 
-          summary.recordedCost += snapshotCost;
-          summary.profit += snapshotProfit;
-
-          costTotal += snapshotCost;
-          profitTotal += snapshotProfit;
-          recordedSalesTotal += snapshotSales;
-        } else {
-          summary.missingCostSales += amount;
-          summary.missingTransactions += 1;
-          unrecordedSalesTotal += amount;
-          missingCount += 1;
+        let summary = summaryMap.get(name);
+        if (!summary) {
+          summary = {
+            name,
+            quantity: 0,
+            sales: 0,
+            recordedCost: 0,
+            profit: 0,
+            missingCostSales: 0,
+            missingTransactions: 0,
+          };
+          summaryMap.set(name, summary);
         }
+
+        summary.quantity += quantity;
+        summary.sales += amount;
+        summary.missingCostSales += amount;
+        summary.missingTransactions += 1;
       }
 
       setProducts(
@@ -215,6 +265,12 @@ export default function StockProfit({ selectedDate }: Props) {
       setTotalSales(salesTotal);
       setTotalCost(costTotal);
       setTotalProfit(profitTotal);
+      setServiceProfit(
+        serviceSales.reduce(
+          (sum, sale) => sum + (Number(sale.total_amount) || 0),
+          0
+        )
+      );
       setRecordedSales(recordedSalesTotal);
       setUnrecordedSales(unrecordedSalesTotal);
       setMissingTransactions(missingCount);
@@ -234,6 +290,8 @@ export default function StockProfit({ selectedDate }: Props) {
     ? (totalProfit / recordedSales) * 100
     : 0;
 
+  const combinedRecordedProfit = totalProfit + serviceProfit;
+
   function choosePreset(nextPreset: Preset) {
     setPreset(nextPreset);
 
@@ -248,9 +306,9 @@ export default function StockProfit({ selectedDate }: Props) {
     <div className="stock-profit-page">
       <div className="stock-profit-heading">
         <div>
-          <span className="stock-profit-eyebrow">PRODUCT PERFORMANCE</span>
-          <h1>Stock Cost &amp; Profit</h1>
-          <p>Understand product sales, recorded buying costs and profit.</p>
+          <span className="stock-profit-eyebrow">BUSINESS PROFIT &amp; PRODUCT PERFORMANCE</span>
+          <h1>Business Profit &amp; Stock Cost</h1>
+          <p>View product costs alongside service and combined recorded profit.</p>
         </div>
 
         <button
@@ -320,7 +378,7 @@ export default function StockProfit({ selectedDate }: Props) {
             <strong>Some product costs are not recorded.</strong>
             <p>
               {money(unrecordedSales)} in product sales across {missingTransactions}
-              {' '}transaction(s) have no historical cost snapshot. Their profit is
+              {' '}transaction(s) have no saved product cost. Their profit is
               not included in the profit calculation.
             </p>
           </div>
@@ -355,6 +413,22 @@ export default function StockProfit({ selectedDate }: Props) {
           <small>Profit from sales with recorded costs</small>
         </article>
 
+        <article className="stock-profit-metric">
+          <div className="stock-profit-metric-label">
+            <Wallet size={17} />
+            <span>Service Profit</span>
+          </div>
+          <strong>{money(serviceProfit)}</strong>
+          <small>100% of recorded service sales</small>
+        </article>
+        <article className="stock-profit-metric">
+          <div className="stock-profit-metric-label">
+            <TrendingUp size={17} />
+            <span>Combined Recorded Business Profit</span>
+          </div>
+          <strong>{money(combinedRecordedProfit)}</strong>
+          <small>Recorded product profit plus service profit</small>
+        </article>
         <article className="stock-profit-metric">
           <div className="stock-profit-metric-label">
             <TrendingUp size={17} />
@@ -421,9 +495,9 @@ export default function StockProfit({ selectedDate }: Props) {
       </section>
 
       <p className="stock-profit-note">
-        Historical profit uses the buying price saved when each sale was recorded.
+        Product profit uses the cost saved with each sale, including sale reversals.
         Changing a stock item's buying price later will not change past profit.
-        Product sales without a cost snapshot are shown as Cost Not Recorded and
+        Historical product sales without saved costs are shown as Cost Not Recorded and
         are excluded from the profit and margin calculations.
       </p>
     </div>

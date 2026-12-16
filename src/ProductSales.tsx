@@ -1,10 +1,9 @@
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ShoppingBag,
   Plus,
   RefreshCw,
-  Trash2,
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import './ProductSales.css';
@@ -18,6 +17,8 @@ type ProductSale = {
   total_amount: number;
   payment_method: string;
   notes: string | null;
+  reversed_sale_id: string | null;
+  reversal_reason: string | null;
 };
 
 type BankAccount = {
@@ -53,6 +54,10 @@ export default function ProductSales({ selectedDate }: Props) {
   const [fetching, setFetching] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const pendingSaleKey = useRef<string | null>(null);
+  const pendingReversalKeys = useRef<
+    Record<string, { reason: string; key: string }>
+  >({});
 
   const total =
     Number(quantity || 0) * Number(unitPrice || 0);
@@ -70,7 +75,7 @@ export default function ProductSales({ selectedDate }: Props) {
     const { data, error } = await supabase
       .from('sales')
       .select(
-        'id, transaction_date, item_name, quantity, unit_price, total_amount, payment_method, notes'
+        'id, transaction_date, item_name, quantity, unit_price, total_amount, payment_method, notes, reversed_sale_id, reversal_reason'
       )
       .eq('transaction_date', selectedDate)
       .eq('sale_type', 'product')
@@ -142,8 +147,8 @@ export default function ProductSales({ selectedDate }: Props) {
     setError('');
     setSuccess('');
 
-    if (!itemName.trim()) {
-      setError('Please enter the product or material name.');
+    if (!itemName.trim() || !selectedStockItemId) {
+      setError('Please select a stock item before recording a sale.');
       return;
     }
 
@@ -165,95 +170,41 @@ export default function ProductSales({ selectedDate }: Props) {
     setLoading(true);
 
     try {
-      let buyingPrice: number | null = null;
-      let costWarning = '';
+      const idempotencyKey =
+        pendingSaleKey.current || crypto.randomUUID();
 
-      if (selectedStockItemId) {
-        const { data: stockItem, error: stockError } = await supabase
-          .from('stock_items')
-          .select('id, buying_price')
-          .eq('id', selectedStockItemId)
-          .maybeSingle();
+      pendingSaleKey.current = idempotencyKey;
 
-        if (stockError || !stockItem) {
-          costWarning =
-            ' The sale was saved, but its stock cost could not be retrieved.';
-        } else if (stockItem.buying_price === null) {
-          costWarning =
-            ' The sale was saved, but cost was not recorded because this stock item has no buying price.';
-        } else {
-          const parsedBuyingPrice = Number(stockItem.buying_price);
-          if (Number.isFinite(parsedBuyingPrice) && parsedBuyingPrice >= 0) {
-            buyingPrice = parsedBuyingPrice;
-          } else {
-            costWarning =
-              ' The sale was saved, but the stock buying price was invalid, so cost was not recorded.';
-          }
+      const { data: saleId, error: saleError } = await supabase.rpc(
+        'record_product_sale',
+        {
+          p_stock_item_id: selectedStockItemId,
+          p_quantity: Number(quantity),
+          p_unit_price: Number(unitPrice),
+          p_payment_method: paymentMethod,
+          p_idempotency_key: idempotencyKey,
+          p_transaction_date: selectedDate,
+          p_notes: notes.trim() || null,
+          p_banking_sync_enabled: true,
+          p_bank_account_id:
+            paymentMethod === 'bank' ? bankAccountId : null,
         }
-      }
+      );
 
-      const { data: sale, error: saleError } = await supabase
-        .from('sales')
-        .insert({
-          transaction_date: selectedDate,
-          sale_type: 'product',
-          item_name: itemName.trim(),
-          stock_item_id: selectedStockItemId || null,
-          quantity: Number(quantity),
-          unit_price: Number(unitPrice),
-          total_amount: Number(total.toFixed(2)),
-          payment_method: paymentMethod,
-          bank_account_id: paymentMethod === 'bank' ? bankAccountId : null,
-          banking_sync_enabled: true,
-          notes: notes.trim() || null,
-        })
-        .select('id')
-        .single();
-
-      if (saleError || !sale) {
-        setError(saleError?.message || 'Unable to save the product sale.');
+      if (saleError || !saleId) {
+        setError(
+          saleError?.message ||
+          'Unable to confirm the product sale. Retry using the same details.'
+        );
         return;
       }
 
-      if (selectedStockItemId && buyingPrice !== null) {
-        const { data: sessionData } = await supabase.auth.getSession();
-        const userId = sessionData.session?.user.id;
-
-        if (!userId) {
-          costWarning =
-            ' The sale was saved, but no cost snapshot was recorded because the login session could not be verified.';
-        } else {
-          const saleTotal = Number(total.toFixed(2));
-          const totalCost = Number(
-            (buyingPrice * Number(quantity)).toFixed(2)
-          );
-
-          const { error: snapshotError } = await supabase
-            .from('sale_cost_snapshots')
-            .insert({
-              sale_id: sale.id,
-              stock_item_id: selectedStockItemId,
-              buying_price: buyingPrice,
-              selling_price: Number(unitPrice),
-              quantity: Number(quantity),
-              total_sales: saleTotal,
-              total_cost: totalCost,
-              profit: Number((saleTotal - totalCost).toFixed(2)),
-              created_by: userId,
-            });
-
-          if (snapshotError) {
-            costWarning =
-              ` The sale was saved, but its cost snapshot failed: ${snapshotError.message}`;
-          }
-        }
-      }
+      pendingSaleKey.current = null;
 
       setSuccess(
-        costWarning
-          ? `Product sale saved successfully.${costWarning}`
-          : 'Product sale and cost snapshot saved successfully.'
+        'Product sale, stock deduction and cost snapshot recorded successfully.'
       );
+
       setItemName('');
       setSelectedStockItemId('');
       setQuantity('1');
@@ -267,34 +218,85 @@ export default function ProductSales({ selectedDate }: Props) {
       setError(
         err instanceof Error
           ? err.message
-          : 'An unexpected error occurred while saving the sale.'
+          : 'An unexpected error occurred while saving the sale. Retry using the same details.'
       );
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleDelete(id: string) {
+  async function handleReverse(id: string) {
+    const originalSale = sales.find((sale) => sale.id === id);
+
+    if (!originalSale) {
+      setError('The original sale could not be found.');
+      return;
+    }
+
+    const reason = window.prompt(
+      'Enter the reason for reversing this sale:'
+    );
+
+    if (reason === null) return;
+
+    const trimmedReason = reason.trim();
+
+    if (!trimmedReason) {
+      setError('A reason is required for a reversal.');
+      return;
+    }
+
     const confirmed = window.confirm(
-      'Are you sure you want to delete this sale?'
+      'Reverse this sale? Stock will be restored and any linked bank transaction will be reversed. The original sale will remain in the audit history.'
     );
 
     if (!confirmed) return;
 
     setError('');
     setSuccess('');
+    setLoading(true);
 
-    const { error } = await supabase
-      .from('sales')
-      .delete()
-      .eq('id', id)
-      .eq('sale_type', 'product');
+    try {
+      let pending = pendingReversalKeys.current[id];
 
-    if (error) {
-      setError(error.message);
-    } else {
-      setSuccess('Sale deleted.');
+      if (!pending || pending.reason !== trimmedReason) {
+        pending = {
+          reason: trimmedReason,
+          key: crypto.randomUUID(),
+        };
+        pendingReversalKeys.current[id] = pending;
+      }
+
+      const { data: reversalId, error: reversalError } =
+        await supabase.rpc('reverse_product_sale', {
+          p_original_sale_id: id,
+          p_reason: trimmedReason,
+          p_idempotency_key: pending.key,
+        });
+
+      if (reversalError || !reversalId) {
+        setError(
+          reversalError?.message ||
+          'Unable to confirm the reversal. Retry with the same reason.'
+        );
+        return;
+      }
+
+      delete pendingReversalKeys.current[id];
+
+      setSuccess(
+        'Sale reversed successfully. Original sale retained in the audit history.'
+      );
+
       await loadSales();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'An unexpected error occurred during reversal. Retry with the same reason.'
+      );
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -342,7 +344,7 @@ export default function ProductSales({ selectedDate }: Props) {
           <div className="product-form-grid">
 
             <div className="product-field full-width">
-              <label>Link to Stock Item (Optional)</label>
+              <label>Link to Stock Item *</label>
               <select
                 value={selectedStockItemId}
                 onChange={(e) => {
@@ -356,7 +358,7 @@ export default function ProductSales({ selectedDate }: Props) {
                   }
                 }}
               >
-                <option value="">No stock item selected</option>
+                <option value="">Select stock item</option>
                 {stockItems.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.item_name} ({item.unit})
@@ -375,10 +377,7 @@ export default function ProductSales({ selectedDate }: Props) {
                 type="text"
                 placeholder="e.g. Shampoo, Braids, Hair Oil"
                 value={itemName}
-                onChange={(e) => {
-                  setItemName(e.target.value);
-                  setSelectedStockItemId('');
-                }}
+                readOnly
                 required
               />
             </div>
@@ -544,6 +543,9 @@ export default function ProductSales({ selectedDate }: Props) {
                       {sale.notes && (
                         <small>{sale.notes}</small>
                       )}
+                      {sale.reversal_reason && (
+                        <small>Reversal reason: {sale.reversal_reason}</small>
+                      )}
                     </td>
                     <td>{sale.quantity}</td>
                     <td>{money(sale.unit_price)}</td>
@@ -554,14 +556,23 @@ export default function ProductSales({ selectedDate }: Props) {
                       {sale.payment_method.toUpperCase()}
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        className="delete-sale"
-                        onClick={() => handleDelete(sale.id)}
-                        aria-label="Delete sale"
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      {sale.reversed_sale_id ? (
+                        <span>Reversal recorded</span>
+                      ) : sales.some(
+                        (candidate) => candidate.reversed_sale_id === sale.id
+                      ) ? (
+                        <span>Reversed</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="delete-sale"
+                          onClick={() => handleReverse(sale.id)}
+                          disabled={loading}
+                          aria-label="Reverse sale"
+                        >
+                          Reverse
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
