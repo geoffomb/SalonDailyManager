@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, BookOpen, ShoppingBag, Scissors, Receipt, Landmark } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import './DailyRecords.css';
@@ -59,7 +59,7 @@ export default function DailyRecords({ selectedDate }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  async function loadRecords() {
+  const loadRecords = useCallback(async () => {
     setLoading(true);
     setError('');
 
@@ -117,11 +117,11 @@ export default function DailyRecords({ selectedDate }: Props) {
 
     setTransactions(bankRows);
     setLoading(false);
-  }
+  }, [selectedDate]);
 
   useEffect(() => {
     loadRecords();
-  }, [selectedDate]);
+  }, [loadRecords]);
 
   const productSales = sales.filter((sale) => sale.sale_type === 'product');
   const serviceSales = sales.filter((sale) => sale.sale_type === 'service');

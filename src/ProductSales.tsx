@@ -1,5 +1,5 @@
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ShoppingBag,
   Plus,
@@ -68,7 +68,7 @@ export default function ProductSales({ selectedDate }: Props) {
       maximumFractionDigits: 2,
     })}`;
 
-  async function loadSales() {
+  const loadSales = useCallback(async () => {
     setFetching(true);
     setError('');
 
@@ -88,11 +88,11 @@ export default function ProductSales({ selectedDate }: Props) {
     }
 
     setFetching(false);
-  }
+  }, [selectedDate]);
 
   useEffect(() => {
     loadSales();
-  }, [selectedDate]);
+  }, [loadSales]);
 
   useEffect(() => {
     async function loadStockItems() {

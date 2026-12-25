@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, TrendingUp, ShoppingBag, Wallet, AlertCircle } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import './StockProfit.css';
@@ -175,7 +175,7 @@ export default function StockProfit({ selectedDate }: Props) {
     }
   }, [selectedDate, preset]);
 
-  async function loadReport() {
+  const loadReport = useCallback(async () => {
     setError('');
     setRefreshing(true);
 
@@ -280,11 +280,11 @@ export default function StockProfit({ selectedDate }: Props) {
       setLoading(false);
       setRefreshing(false);
     }
-  }
+  }, [startDate, endDate]);
 
   useEffect(() => {
     loadReport();
-  }, [startDate, endDate]);
+  }, [loadReport]);
 
   const profitMargin = recordedSales > 0
     ? (totalProfit / recordedSales) * 100

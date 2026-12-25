@@ -1,5 +1,5 @@
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Receipt, Plus, RefreshCw } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import './Expenses.css';
@@ -48,7 +48,7 @@ export default function Expenses({ selectedDate }: Props) {
       maximumFractionDigits: 2,
     })}`;
 
-  async function loadExpenses() {
+  const loadExpenses = useCallback(async () => {
     setFetching(true);
     setError('');
 
@@ -67,11 +67,11 @@ export default function Expenses({ selectedDate }: Props) {
     }
 
     setFetching(false);
-  }
+  }, [selectedDate]);
 
   useEffect(() => {
     loadExpenses();
-  }, [selectedDate]);
+  }, [loadExpenses]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
