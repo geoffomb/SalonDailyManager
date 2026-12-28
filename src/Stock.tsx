@@ -438,48 +438,36 @@ export default function Stock({ selectedDate }: Props) {
     setSuccess('');
 
     const name = editItemName.trim();
-    const minimum = Number(editMinimumQuantity);
+    const minimumText = editMinimumQuantity.trim();
+    const minimum = Number(minimumText);
 
     if (!name) {
       setError('Please enter an item name.');
       return;
     }
 
-    if (!Number.isFinite(minimum) || minimum < 0) {
-      setError('Minimum quantity must be zero or greater.');
+    if (
+      !/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(minimumText) ||
+      !Number.isFinite(minimum) ||
+      minimum < 0 ||
+      minimum > 9999999999.99
+    ) {
+      setError('Minimum quantity must be between 0 and 9999999999.99 with no more than 2 decimal places.');
       return;
     }
 
     setSaving(true);
 
     try {
-      const { data: existingItems, error: lookupError } = await supabase
-        .from('stock_items')
-        .select('id, item_name')
-        .eq('is_active', true);
-
-      if (lookupError) {
-        throw new Error(`Unable to check item names: ${lookupError.message}`);
-      }
-
-      const duplicate = (existingItems ?? []).some(
-        (item) =>
-          item.id !== editingItemId &&
-          item.item_name.trim().toLocaleLowerCase() === name.toLocaleLowerCase()
+      const { error: updateError } = await supabase.rpc(
+        'update_stock_item_details',
+        {
+          p_stock_item_id: editingItemId,
+          p_item_name: name,
+          p_category: editCategory.trim() || null,
+          p_minimum_quantity: minimum,
+        }
       );
-
-      if (duplicate) {
-        throw new Error('Another active stock item already has this name.');
-      }
-
-      const { error: updateError } = await supabase
-        .from('stock_items')
-        .update({
-          item_name: name,
-          category: editCategory.trim() || null,
-          minimum_quantity: minimum,
-        })
-        .eq('id', editingItemId);
 
       if (updateError) {
         throw new Error(`Unable to update stock item: ${updateError.message}`);
@@ -908,7 +896,7 @@ export default function Stock({ selectedDate }: Props) {
                 <input
                   type="number"
                   min="0"
-                  step="0.001"
+                  step="0.01"
                   value={editMinimumQuantity}
                   onChange={(event) => setEditMinimumQuantity(event.target.value)}
                   required
