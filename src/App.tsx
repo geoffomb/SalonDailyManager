@@ -67,6 +67,7 @@ function App() {
   const [selectedDate, setSelectedDate] = useState(
     new Date().toLocaleDateString('en-CA')
   );
+  const [serviceSaleSubmitting, setServiceSaleSubmitting] = useState(false);
 
   const [dashboardData, setDashboardData] =
     useState<DashboardTotals | null>(null);
@@ -446,6 +447,7 @@ function App() {
               <input
                 type="date"
                 value={selectedDate}
+                disabled={serviceSaleSubmitting}
                 onChange={(event) =>
                   setSelectedDate(event.target.value)
                 }
@@ -649,7 +651,10 @@ function App() {
           ) : activePage === 'Product Sales' ? (
             <ProductSales selectedDate={selectedDate} />
           ) : activePage === 'Service Sales' ? (
-            <ServiceSales selectedDate={selectedDate} />
+            <ServiceSales
+              selectedDate={selectedDate}
+              onSubmittingChange={setServiceSaleSubmitting}
+            />
           ) : activePage === 'Expenses' ? (
             <Expenses selectedDate={selectedDate} />
           ) : activePage === 'Banking' ? (

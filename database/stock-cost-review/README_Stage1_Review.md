@@ -1,6 +1,6 @@
 # SalonDailyManager — Stage 1 corrected review package
 
-**Review files only. Do not execute either SQL script.** Neither complete SQL script has been executed against Supabase. This package is not production-approved.
+**Production deployment record — 30 December 2026:** The Stage 1 migration was successfully installed in the production Supabase project with explicit authorization. Production verification confirmed 36 baselines, the profit view, 11 sales, and 14 bank transactions. The rollback script has not been executed. Do not rerun the migration or execute the rollback without a separate review and authorization.
 
 ## Files
 
@@ -32,7 +32,9 @@ It is designed to preserve historical sales, service sales, existing bank record
 
 ## Important technical review items
 
-This is a review draft, not a tested production migration. Before approval, a database specialist must test it against a separate database with the exact live schema and verify:
+The Stage 1 migration has been executed successfully in the separate TEST project and in a disposable local PostgreSQL database. Product-sale, receipt, adjustment, reversal, idempotent retry, banking synchronization, and local TEST application integration checks have been completed as recorded below.
+
+The following technical review points document the pre-deployment evidence and safeguards considered. They formed part of the review before the authorized production installation:
 
 1. The live table definitions, constraints, indexes, RLS, grants, trigger, and trigger function.
 2. The PostgreSQL version and Supabase role/function ownership behavior.
@@ -47,7 +49,7 @@ This is a review draft, not a tested production migration. Before approval, a da
 
 ## Deployment caution
 
-Do not install this migration in the live project until the Stage 2 application changes are complete, reviewed, and ready for coordinated deployment. Local frontend changes have been made, but they are not deployed and the complete Stage 2 integration is not yet approved. The live application must not rely on these functions until it has been updated to use the RPCs. Coordinate application and database deployment. Direct table grants and RLS policies are deliberately not tightened in this Stage 1 draft.
+The Stage 1 migration was installed in production on 30 December 2026 after explicit authorization and successful pre-deployment review. The matching frontend changes have not yet been deployed to production. Complete the application deployment and live application verification before relying on the new application workflows. Direct table grants and RLS policies are deliberately not tightened by this Stage 1 migration.
 
 The existing banking trigger/function, existing RLS policies, and existing table grants are not modified by this migration.
 
@@ -82,7 +84,7 @@ The remaining direct write privileges, including those on `sale_cost_snapshots`,
 
 Broad `service_role` and `supabase_admin` privileges/default privileges were not changed; their platform dependencies require a separate review.
 
-These remediation steps were performed separately from the Stage 1 migration draft. The migration itself still does not change existing table grants or RLS policies. This security remediation does not constitute approval to execute the migration or deploy the application.
+These remediation steps were performed separately from the Stage 1 migration. The migration itself does not change existing table grants or RLS policies.
 
 ## Rollback
 
@@ -90,7 +92,7 @@ The rollback is intentionally fail-closed and is for review only; it must not be
 
 Before cleanup, it checks that the expected application tables, Stage 1 columns, constraints, indexes, view, and functions exist. It refuses rollback if Stage 1 sale-cost or reversal data, Stage 1 stock-movement data, or stock items created through the new workflow are detected.
 
-It also checks that each stock item has a matching baseline and that baseline ownership, cutover date, and quantity match the recorded original cutover state. It deliberately does not compare the baseline unit cost with the current stock_items.buying_price, because that field is a mutable weighted-average cost and may legitimately change after receipts or sale reversals. Missing or inconsistent baseline ownership, date, or quantity stops the rollback.
+It also checks that each stock item has a matching baseline and that baseline ownership, cutover date, quantity, and unit cost match the recorded original cutover state. The rollback requires `baseline_unit_cost` to match the current `stock_items.buying_price`; any mismatch stops the rollback. Receipts and sale reversals can change `buying_price` as weighted-average cost is recalculated, although those operations also create costed movement or sale records caught by earlier rollback guards. Missing or inconsistent baseline ownership, date, quantity, or unit cost stops the rollback.
 
 The rollback does not delete sales, stock movements, sale cost snapshots, bank transactions, or stock items. It removes only the Stage 1 schema objects and added columns after its preflight checks pass. Its `DROP` statements intentionally do not use `CASCADE`; unexpected dependencies should stop the transaction. All cleanup statements are inside one transaction, so a failure should roll back the attempted cleanup.
 
@@ -98,11 +100,11 @@ If Stage 1 business data exists, use a forward-fix or disable plan that preserve
 
 ## Review status
 
-- Complete migration/rollback execution: **not performed**. A separate PL/pgSQL fragment was submitted to the Supabase SQL editor and rejected with a syntax error; no successful execution of either complete script was confirmed.
-- Supabase deployment: **not performed**
-- Application source changes: **local Stage 2 edits in progress; Stock and Stock Profit frontend changes made and build-tested; not deployed; full integration review pending**
-- Bank-account ownership and banking consistency: **live schema confirmed; local safeguards added for product-sale retries and sale reversals; separate-database testing pending**
-- Separate-database testing: **not performed**
+- TEST Supabase migration: **installed successfully**. Production Supabase migration: **installed successfully on 30 December 2026**. Production verification passed. The migration was also successfully executed in a disposable local PostgreSQL database. The rollback script has not been executed.
+- Production application deployment: **pending; database migrations are installed**
+- Application source changes: **local frontend changes completed and build-tested; local TEST application integration checks completed; production application deployment pending**
+- Bank-account ownership and banking consistency: **live schema confirmed; Stage 1 production verification confirmed all 14 bank transactions and all 11 sales remain present; all 11 sales retain matching bank deposits; local safeguards and separate-database tests completed**
+- Separate-database testing: **Stage 1 migration and product-sale, banking synchronization, retry, and reversal tests completed in a disposable local PostgreSQL database; local TEST application integration checks completed; production application integration verification remains pending**
 - Live security remediation: **completed 24 December 2026; deferred direct-write privilege review remains**
 
-- Production approval: **not granted**
+- Production approval: **granted; Stage 1 installation completed**

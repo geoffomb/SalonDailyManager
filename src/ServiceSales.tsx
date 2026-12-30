@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Scissors, Plus, RefreshCw } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import './ServiceSales.css';
@@ -23,10 +23,12 @@ type BankAccount = {
 
 type Props = {
   selectedDate: string;
+  onSubmittingChange: (submitting: boolean) => void;
 };
 
-export default function ServiceSales({ selectedDate }: Props) {
+export default function ServiceSales({ selectedDate, onSubmittingChange }: Props) {
   const [sales, setSales] = useState<ServiceSale[]>([]);
+  const [salesDate, setSalesDate] = useState(selectedDate);
   const [serviceName, setServiceName] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [unitPrice, setUnitPrice] = useState('');
@@ -38,6 +40,8 @@ export default function ServiceSales({ selectedDate }: Props) {
   const [fetching, setFetching] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const submissionInFlight = useRef(false);
+  const salesLoadSequence = useRef(0);
 
   const total = Number(quantity || 0) * Number(unitPrice || 0);
 
@@ -48,25 +52,46 @@ export default function ServiceSales({ selectedDate }: Props) {
     })}`;
 
   const loadSales = useCallback(async () => {
+    const requestSequence = ++salesLoadSequence.current;
     setFetching(true);
     setError('');
 
-    const { data, error } = await supabase
-      .from('sales')
-      .select(
-        'id, transaction_date, item_name, quantity, unit_price, total_amount, payment_method, notes'
-      )
-      .eq('transaction_date', selectedDate)
-      .eq('sale_type', 'service')
-      .order('created_at', { ascending: false });
+    try {
+      const { data, error } = await supabase
+        .from('sales')
+        .select(
+          'id, transaction_date, item_name, quantity, unit_price, total_amount, payment_method, notes'
+        )
+        .eq('transaction_date', selectedDate)
+        .eq('sale_type', 'service')
+        .order('created_at', { ascending: false });
 
-    if (error) {
-      setError(error.message);
-    } else {
-      setSales((data || []) as ServiceSale[]);
+      if (error) {
+        if (requestSequence === salesLoadSequence.current) {
+          setError(error.message);
+        }
+        return false;
+      }
+
+      if (requestSequence === salesLoadSequence.current) {
+        setSales((data || []) as ServiceSale[]);
+        setSalesDate(selectedDate);
+      }
+      return true;
+    } catch (err) {
+      if (requestSequence === salesLoadSequence.current) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load service sale history.'
+        );
+      }
+      return false;
+    } finally {
+      if (requestSequence === salesLoadSequence.current) {
+        setFetching(false);
+      }
     }
-
-    setFetching(false);
   }, [selectedDate]);
 
   useEffect(() => {
@@ -74,34 +99,53 @@ export default function ServiceSales({ selectedDate }: Props) {
   }, [loadSales]);
 
   useEffect(() => {
+    let isCurrent = true;
+
     async function loadBankAccounts() {
-      const { data, error } = await supabase
-        .from('bank_accounts')
-        .select('id, account_name, bank_name')
-        .eq('is_active', true)
-        .lte('opening_date', selectedDate)
-        .order('account_name');
+      try {
+        const { data, error } = await supabase
+          .from('bank_accounts')
+          .select('id, account_name, bank_name')
+          .eq('is_active', true)
+          .lte('opening_date', selectedDate)
+          .order('account_name');
 
-      if (error) {
-        setError(`Unable to load bank accounts: ${error.message}`);
-        return;
+        if (!isCurrent) return;
+
+        if (error) {
+          setError(`Unable to load bank accounts: ${error.message}`);
+          return;
+        }
+
+        setBankAccounts(
+          ((data || []) as BankAccount[]).filter(
+            (account) =>
+              !['cash', 'mpesa', 'm-pesa'].includes(
+                account.account_name.trim().toLowerCase()
+              )
+          )
+        );
+      } catch (err) {
+        if (!isCurrent) return;
+        setError(
+          `Unable to load bank accounts: ${
+            err instanceof Error ? err.message : 'An unexpected error occurred.'
+          }`
+        );
       }
-
-      setBankAccounts(
-        ((data || []) as BankAccount[]).filter(
-          (account) =>
-            !['cash', 'mpesa', 'm-pesa'].includes(
-              account.account_name.trim().toLowerCase()
-            )
-        )
-      );
     }
 
-    loadBankAccounts();
+    void loadBankAccounts();
+
+    return () => {
+      isCurrent = false;
+    };
   }, [selectedDate]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submissionInFlight.current) return;
+
     setError('');
     setSuccess('');
 
@@ -125,24 +169,33 @@ export default function ServiceSales({ selectedDate }: Props) {
       return;
     }
 
+    submissionInFlight.current = true;
     setLoading(true);
+    onSubmittingChange(true);
+    try {
+      const itemName = serviceName.trim();
+      const trimmedNotes = notes.trim() || null;
+      const selectedBankAccount = paymentMethod === 'bank' ? bankAccountId : null;
+      const { error: saleError } = await supabase.from('sales').insert({
+        transaction_date: selectedDate,
+        sale_type: 'service',
+        item_name: itemName,
+        quantity: Number(quantity),
+        unit_price: Number(unitPrice),
+        total_amount: Number(total.toFixed(2)),
+        payment_method: paymentMethod,
+        bank_account_id: selectedBankAccount,
+        banking_sync_enabled: true,
+        notes: trimmedNotes,
+      });
 
-    const { error } = await supabase.from('sales').insert({
-      transaction_date: selectedDate,
-      sale_type: 'service',
-      item_name: serviceName.trim(),
-      quantity: Number(quantity),
-      unit_price: Number(unitPrice),
-      total_amount: Number(total.toFixed(2)),
-      payment_method: paymentMethod,
-      bank_account_id: paymentMethod === 'bank' ? bankAccountId : null,
-      banking_sync_enabled: true,
-      notes: notes.trim() || null,
-    });
+      if (saleError) {
+        setError(
+          `Unable to confirm the service sale: ${saleError.message}`
+        );
+        return;
+      }
 
-    if (error) {
-      setError(error.message);
-    } else {
       setSuccess('Service sale saved successfully.');
       setServiceName('');
       setQuantity('1');
@@ -150,13 +203,30 @@ export default function ServiceSales({ selectedDate }: Props) {
       setPaymentMethod('cash');
       setBankAccountId('');
       setNotes('');
-      await loadSales();
-    }
 
-    setLoading(false);
+      const historyRefreshed = await loadSales();
+      if (!historyRefreshed) {
+        setError(
+          'The service sale was saved, but its history could not be refreshed. The form has been reset to prevent resubmitting the saved sale.'
+        );
+      }
+    } catch (err) {
+      setError(
+        `The service sale may already have been saved, but confirmation was not received. Please refresh Service Sales history and check whether the sale exists before attempting another submission. ${
+          err instanceof Error
+            ? err.message
+            : 'An unexpected error occurred.'
+        }`
+      );
+    } finally {
+      submissionInFlight.current = false;
+      setLoading(false);
+      onSubmittingChange(false);
+    }
   }
 
-  const dailyTotal = sales.reduce(
+  const displayedSales = salesDate === selectedDate ? sales : [];
+  const dailyTotal = displayedSales.reduce(
     (sum, sale) => sum + Number(sale.total_amount),
     0
   );
@@ -180,7 +250,7 @@ export default function ServiceSales({ selectedDate }: Props) {
         <div>
           <span>TOTAL SERVICE SALES FOR SELECTED DATE</span>
           <h2>{money(dailyTotal)}</h2>
-          <p>{sales.length} recorded transactions</p>
+          <p>{displayedSales.length} recorded transactions</p>
         </div>
         <Scissors size={27} />
       </div>
@@ -205,6 +275,7 @@ export default function ServiceSales({ selectedDate }: Props) {
                 placeholder="e.g. Braiding, Hair Treatment, Wig Installation"
                 value={serviceName}
                 onChange={(e) => setServiceName(e.target.value)}
+                disabled={loading}
                 required
               />
             </div>
@@ -217,6 +288,7 @@ export default function ServiceSales({ selectedDate }: Props) {
                 step="0.01"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
+                disabled={loading}
                 required
               />
             </div>
@@ -230,6 +302,7 @@ export default function ServiceSales({ selectedDate }: Props) {
                 placeholder="0.00"
                 value={unitPrice}
                 onChange={(e) => setUnitPrice(e.target.value)}
+                disabled={loading}
                 required
               />
             </div>
@@ -238,6 +311,7 @@ export default function ServiceSales({ selectedDate }: Props) {
               <label>Payment Method *</label>
               <select
                 value={paymentMethod}
+                disabled={loading}
                 onChange={(e) => {
                   setPaymentMethod(e.target.value);
                   setBankAccountId('');
@@ -255,6 +329,7 @@ export default function ServiceSales({ selectedDate }: Props) {
                 <select
                   value={bankAccountId}
                   onChange={(e) => setBankAccountId(e.target.value)}
+                  disabled={loading}
                   required
                 >
                   <option value="">Select bank account</option>
@@ -283,6 +358,7 @@ export default function ServiceSales({ selectedDate }: Props) {
                 placeholder="Additional information..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
+                disabled={loading}
               />
             </div>
 
@@ -327,7 +403,7 @@ export default function ServiceSales({ selectedDate }: Props) {
             type="button"
             className="service-refresh"
             onClick={loadSales}
-            disabled={fetching}
+            disabled={fetching || loading}
             aria-label="Refresh service sales"
           >
             <RefreshCw size={18} />
@@ -336,7 +412,7 @@ export default function ServiceSales({ selectedDate }: Props) {
 
         {fetching ? (
           <div className="service-empty">Loading records...</div>
-        ) : sales.length === 0 ? (
+        ) : displayedSales.length === 0 ? (
           <div className="service-empty">
             <Scissors size={28} />
             <h4>No service sales recorded</h4>
@@ -356,7 +432,7 @@ export default function ServiceSales({ selectedDate }: Props) {
               </thead>
 
               <tbody>
-                {sales.map((sale) => (
+                {displayedSales.map((sale) => (
                   <tr key={sale.id}>
                     <td>
                       <strong>{sale.item_name}</strong>

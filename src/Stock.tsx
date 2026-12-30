@@ -227,6 +227,8 @@ export default function Stock({ selectedDate }: Props) {
     setSuccess('');
 
     const name = itemName.trim();
+    const quantityText = openingQuantity.trim();
+    const minimumText = minimumQuantity.trim();
     const enteredQuantity = Number(openingQuantity);
     const minimum = Number(minimumQuantity);
     const enteredBuyingPrice = buyingPrice.trim() === '' ? null : Number(buyingPrice);
@@ -234,6 +236,14 @@ export default function Stock({ selectedDate }: Props) {
 
     if (!name) {
       setError('Please enter an item name.');
+      return;
+    }
+
+    const quantityHasAtMostTwoDecimalPlaces =
+      /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/;
+
+    if (!quantityHasAtMostTwoDecimalPlaces.test(quantityText)) {
+      setError('Stock quantity must use no more than 2 decimal places.');
       return;
     }
 
@@ -284,6 +294,14 @@ export default function Stock({ selectedDate }: Props) {
         date: selectedDate,
         notes: 'Initial stock received',
       });
+
+      if (
+        (matches.length === 0 || pendingAddKey.current?.signature === createSignature) &&
+        !quantityHasAtMostTwoDecimalPlaces.test(minimumText)
+      ) {
+        setError('Minimum quantity must use no more than 2 decimal places.');
+        return;
+      }
 
       // If an earlier creation may have succeeded without its response
       // reaching the browser, retry that same creation with its original key.
@@ -490,6 +508,7 @@ export default function Stock({ selectedDate }: Props) {
     setError('');
     setSuccess('');
 
+    const movementQuantityText = movementQuantity.trim();
     const amount = Number(movementQuantity);
     const enteredUnitCost =
       movementUnitCost.trim() === '' ? null : Number(movementUnitCost);
@@ -497,6 +516,11 @@ export default function Stock({ selectedDate }: Props) {
 
     if (!selectedItemId) {
       setError('Please create or select a stock item first.');
+      return;
+    }
+
+    if (!/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(movementQuantityText)) {
+      setError('Movement quantity must use no more than 2 decimal places.');
       return;
     }
 
@@ -720,8 +744,8 @@ export default function Stock({ selectedDate }: Props) {
               <label>Quantity to Add *</label>
               <input
                 type="number"
-                min="0.001"
-                step="0.001"
+                min="0.01"
+                step="0.01"
                 value={openingQuantity}
                 onChange={(event) => setOpeningQuantity(event.target.value)}
                 required
@@ -744,7 +768,7 @@ export default function Stock({ selectedDate }: Props) {
               <input
                 type="number"
                 min="0"
-                step="0.001"
+                step="0.01"
                 value={minimumQuantity}
                 onChange={(event) => setMinimumQuantity(event.target.value)}
                 required
@@ -804,8 +828,8 @@ export default function Stock({ selectedDate }: Props) {
                 <label>Quantity *</label>
                 <input
                   type="number"
-                  min="0.001"
-                  step="0.001"
+                  min="0.01"
+                  step="0.01"
                   value={movementQuantity}
                   onChange={(event) => setMovementQuantity(event.target.value)}
                   placeholder="Enter quantity"
