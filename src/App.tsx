@@ -10,6 +10,7 @@ import Stock from './Stock';
 import StockProfit from './StockProfit';
 import Reports from './Reports';
 import DailyRecords from './DailyRecords';
+import AccountStatements from './AccountStatements';
 import {
   LayoutDashboard,
   ShoppingBag,
@@ -35,6 +36,7 @@ const navigation = [
   { name: 'Service Sales', icon: Scissors },
   { name: 'Expenses', icon: Receipt },
   { name: 'Banking', icon: Landmark },
+  { name: 'Account Statements', icon: Wallet },
   { name: 'Stock', icon: Package },
   { name: 'Stock Cost & Profit', icon: TrendingUp },
   { name: 'Reports', icon: FileText },
@@ -659,6 +661,8 @@ function App() {
             <Expenses selectedDate={selectedDate} />
           ) : activePage === 'Banking' ? (
             <Banking selectedDate={selectedDate} />
+          ) : activePage === 'Account Statements' ? (
+            <AccountStatements />
           ) : activePage === 'Stock' ? (
             <Stock selectedDate={selectedDate} />
           ) : activePage === 'Stock Cost & Profit' ? (
