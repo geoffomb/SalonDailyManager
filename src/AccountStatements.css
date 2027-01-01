@@ -387,3 +387,12 @@
     font-size: 9px;
   }
 }
+
+
+.statements-restated-label {
+  display: block;
+  margin-top: 3px;
+  color: #8a5a12;
+  font-size: 0.75rem;
+  font-weight: 600;
+}

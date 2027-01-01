@@ -36,6 +36,7 @@ type BankTransaction = {
 
 type StatementRow = BankTransaction & {
   running_balance: number;
+  excluded_from_restated_balance: boolean;
 };
 
 type AccountSummary = BankAccount & {
@@ -120,18 +121,33 @@ export default function AccountStatements() {
         runningBalances.set(account.id, Number(account.opening_balance) || 0);
       });
 
+      // These four verified entries represent a transfer that did not occur.
+      // Keep them visible, but exclude them from restated historical balances.
+      const restatementExcludedIds = new Set([
+        '6868305e-636b-43b6-8c80-31a357221acf',
+        '1d85cea3-f9fe-4c56-a732-29e8f99c2062',
+        '10fb427d-490c-4b46-b0ef-1ec0c5788774',
+        '8e4a5ab0-60ea-4460-b0c8-7075b8dd84a8',
+      ]);
+
       const statementRows: StatementRow[] = transactionRows.map(
         (transaction) => {
           const previous =
             runningBalances.get(transaction.bank_account_id) ?? 0;
           const amount = Number(transaction.amount) || 0;
-          const next =
-            previous +
-            (transaction.transaction_type === 'deposit' ? amount : -amount);
+          const excluded = restatementExcludedIds.has(transaction.id);
+          const next = excluded
+            ? previous
+            : previous +
+              (transaction.transaction_type === 'deposit' ? amount : -amount);
 
           runningBalances.set(transaction.bank_account_id, next);
 
-          return { ...transaction, running_balance: next };
+          return {
+            ...transaction,
+            running_balance: next,
+            excluded_from_restated_balance: excluded,
+          };
         }
       );
 
@@ -341,6 +357,11 @@ export default function AccountStatements() {
                                     Internal transfer
                                   </small>
                                 )}
+                                {transaction.excluded_from_restated_balance && (
+                                  <small className="statements-restated-label">
+                                    Excluded from restated balance
+                                  </small>
+                                )}
                               </span>
                             </div>
                           </td>
@@ -363,9 +384,12 @@ export default function AccountStatements() {
             )}
 
             <p className="statements-history-note">
-              Transfer sending and receiving entries are both shown in their
-              respective accounts. Transfer fees appear as actual withdrawals.
-              They are not added again from the expenses table.
+              Historical running balances are restated to exclude the four
+              entries for the transfer confirmed not to have occurred on
+              16 December; all four entries remain visible above. Transfer
+              sending and receiving entries are shown in their respective
+              accounts. Transfer fees appear as actual withdrawals and are not
+              added again from the expenses table.
             </p>
           </section>
 
